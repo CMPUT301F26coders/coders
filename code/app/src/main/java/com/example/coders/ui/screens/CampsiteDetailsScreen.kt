@@ -22,6 +22,9 @@ import com.example.coders.UserSession
 import com.example.coders.ViewMode
 import com.example.coders.isRegistrationOpen
 import com.example.coders.waitlistJoinError
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 /**
  * Displays detailed information about a selected campsite.
@@ -78,6 +81,17 @@ fun CampsiteDetailsScreen(
     // Keep active lotteries visible throughout their lifecycle. Filtering by
     // isRegistrationOpen() here hid newly created lotteries until registration
     // started, even though the join action already checks that window below.
+    var now by remember {
+        mutableStateOf(LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID)))
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID))
+        }
+    }
+
     val activeLotteries = campsiteLotteries
         .filter { lottery ->
             lottery.status == com.example.coders.CampOwnerLotteryStatus.Active &&
@@ -202,7 +216,7 @@ fun CampsiteDetailsScreen(
                 val hasJoined =
                     lottery.id in joinedLotteryIds || entrantId in lottery.waitlistEntrantIds
                 val isJoiningThisLottery = joiningLotteryId == lottery.id
-                val joinBlockedReason = lottery.waitlistJoinError(entrantId)
+                val joinBlockedReason = lottery.waitlistJoinError(entrantId, now)
                 val waitlistSize = lottery.waitlistEntrantIds.distinct().size
 
                 Spacer(modifier = Modifier.height(12.dp))

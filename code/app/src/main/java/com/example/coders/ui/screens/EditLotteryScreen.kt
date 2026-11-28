@@ -33,6 +33,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.TimeZone
+import kotlinx.coroutines.delay
 
 /**
  * Displays the edit lottery screen for a campsite owner.
@@ -198,7 +200,9 @@ fun EditLotteryScreen(
     ) {
 
 
-        val calendar = Calendar.getInstance()
+        val calendar = Calendar.getInstance(
+            TimeZone.getTimeZone(LOTTERY_TIME_ZONE_ID)
+        )
 
         if (date.isNotEmpty()) {
 
@@ -251,18 +255,30 @@ fun EditLotteryScreen(
 
     val currentLottery = lottery
 
+    var now by remember {
+        mutableStateOf(LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID)))
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID))
+        }
+    }
+
     // Match the repository's deadline check, including the registration end time.
-    val registrationEnded = currentLottery?.let { existing ->
+    val registrationEnded = if (currentLottery == null) {
+        false
+    } else {
         val closingDateTime = runCatching {
             LocalDateTime.of(
-                LocalDate.parse(existing.registrationEndDate),
-                if (existing.registrationEndTime.isBlank()) LocalTime.MIDNIGHT
-                else LocalTime.parse(existing.registrationEndTime)
+                LocalDate.parse(currentLottery.registrationEndDate),
+                if (currentLottery.registrationEndTime.isBlank()) LocalTime.MIDNIGHT
+                else LocalTime.parse(currentLottery.registrationEndTime)
             )
         }.getOrNull()
-        val timeZone = ZoneId.of(LOTTERY_TIME_ZONE_ID)
-        closingDateTime == null || !LocalDateTime.now(timeZone).isBefore(closingDateTime)
-    } ?: false
+        closingDateTime == null || !now.isBefore(closingDateTime)
+    }
 
     /**
      * Displays the screen layout, editable fields, and Confirm button.

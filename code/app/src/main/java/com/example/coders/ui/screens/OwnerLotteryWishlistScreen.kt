@@ -14,10 +14,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import java.time.LocalDate
-
+import java.time.LocalDateTime
 import com.example.coders.AuthManager
 import com.example.coders.Lottery
 import com.example.coders.ProfileRepo
+import kotlinx.coroutines.delay
+import com.example.coders.LOTTERY_TIME_ZONE
+import java.time.LocalTime
 
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
@@ -79,6 +82,15 @@ fun OwnerLotteryWaitlistScreen(
     var drawing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var resultMessage by remember { mutableStateOf("") }
+
+    var now by remember { mutableStateOf(LocalDateTime.now(LOTTERY_TIME_ZONE)) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = LocalDateTime.now(LOTTERY_TIME_ZONE)
+        }
+    }
 
     /**
      * Retrieves the signed-in user's profile and owner ID.
@@ -305,9 +317,20 @@ fun OwnerLotteryWaitlistScreen(
                 enabled = !drawing &&
                         currentLottery.waitlistEntrantIds.isNotEmpty() &&
                         runCatching {
-                            LocalDate.now().isAfter(
-                                LocalDate.parse(currentLottery.registrationEndDate)
+                            val endDate = LocalDate.parse(
+                                currentLottery.registrationEndDate
                             )
+
+                            val end = if (currentLottery.registrationEndTime.isBlank()) {
+                                endDate.plusDays(1).atStartOfDay()
+                            } else {
+                                LocalDateTime.of(
+                                    endDate,
+                                    LocalTime.parse(currentLottery.registrationEndTime)
+                                )
+                            }
+
+                            !now.isBefore(end)
                         }.getOrDefault(false)
             ) {
                 Text(

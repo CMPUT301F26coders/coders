@@ -30,6 +30,7 @@ import java.time.ZoneId
 
 /** All lottery dates and times use Edmonton local time. */
 const val LOTTERY_TIME_ZONE_ID = "America/Edmonton"
+val LOTTERY_TIME_ZONE: ZoneId = ZoneId.of(LOTTERY_TIME_ZONE_ID)
 
 data class Profile(
     val name: String = "",
