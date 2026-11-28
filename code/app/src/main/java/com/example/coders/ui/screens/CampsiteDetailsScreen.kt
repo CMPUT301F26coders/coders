@@ -17,7 +17,6 @@ import com.example.coders.Campsite
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
 import com.example.coders.LotteryClock
-import com.example.coders.LOTTERY_TIME_ZONE_LABEL
 import com.example.coders.SignedInProfile
 import com.example.coders.UserSession
 import com.example.coders.ViewMode
@@ -77,9 +76,7 @@ fun CampsiteDetailsScreen(
         onDispose { registration.remove() }
     }
 
-    // Keep active lotteries visible throughout their lifecycle. Filtering by
-    // isRegistrationOpen() here hid newly created lotteries until registration
-    // started, even though the join action already checks that window below.
+    // Keep active, undrawn lotteries visible so entrants can see when registration is closed.
     var now by remember {
         mutableStateOf(LotteryClock.now())
     }
@@ -215,12 +212,8 @@ fun CampsiteDetailsScreen(
                 val hasJoined =
                     lottery.id in joinedLotteryIds || entrantId in lottery.waitlistEntrantIds
                 val isJoiningThisLottery = joiningLotteryId == lottery.id
-                val joinBlockedReason = if (now == null) {
-                    "Unable to verify Edmonton time. Connect to the internet to join."
-                } else {
-                    lottery.waitlistJoinError(entrantId, now)
-                }
-                val waitlistSize = lottery.waitlistEntrantIds.distinct().size
+                val registrationOpen = now != null && lottery.isRegistrationOpen(now)
+                val joinBlockedReason = lottery.waitlistJoinError(entrantId, now)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -239,7 +232,8 @@ fun CampsiteDetailsScreen(
                             }
                         }
                     },
-                    enabled = joiningLotteryId == null && !hasJoined && joinBlockedReason == null,
+                    enabled = registrationOpen && joiningLotteryId == null &&
+                        !hasJoined && joinBlockedReason == null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("joinWaitlistButton_${lottery.id}")
@@ -253,37 +247,18 @@ fun CampsiteDetailsScreen(
                     )
                 }
 
-                val capacityText = lottery.waitlistCapacity?.let { " / $it" }.orEmpty()
-                val entrantNoun = if (waitlistSize == 1) "entrant" else "entrants"
-                Text(
-                    text = "Waiting list: $waitlistSize$capacityText $entrantNoun",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.testTag("waitlistStatus_${lottery.id}")
-                )
-
-                Text(
-                    text = "Registration: ${lottery.registrationStartDate} " +
-                        "${lottery.registrationStartTime} to " +
-                        "${lottery.registrationEndDate} ${lottery.registrationEndTime}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    text = "Lottery times: $LOTTERY_TIME_ZONE_LABEL",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                if (!hasJoined && joinBlockedReason != null) {
+                if (registrationOpen) {
                     Text(
-                        text = joinBlockedReason,
+                        text = "Registration: ${lottery.registrationStartDate} " +
+                            "${lottery.registrationStartTime} to " +
+                            "${lottery.registrationEndDate} ${lottery.registrationEndTime}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    Text(
+                        text = "Registration isn't active.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
-                    )
-                }
-
-                if (activeLotteries.size > 1) {
-                    Text(
-                        text = "Registration ends: ${lottery.registrationEndDate}",
-                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
