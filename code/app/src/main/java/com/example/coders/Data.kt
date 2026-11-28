@@ -27,10 +27,16 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
-/** All lottery dates and times use Edmonton local time. */
+/** Geographic timezone identifier retained in lottery records for compatibility. */
 const val LOTTERY_TIME_ZONE_ID = "America/Edmonton"
-val LOTTERY_TIME_ZONE: ZoneId = ZoneId.of(LOTTERY_TIME_ZONE_ID)
+/**
+ * Alberta adopted permanent UTC-6 Alberta Time in November 2026. Use the fixed
+ * offset so devices with older timezone databases do not incorrectly fall back to UTC-7.
+ */
+val LOTTERY_TIME_ZONE: ZoneId = ZoneOffset.ofHours(-6)
+const val LOTTERY_TIME_ZONE_LABEL = "Edmonton time (ABT, UTC−06:00)"
 
 data class Profile(
     val name: String = "",

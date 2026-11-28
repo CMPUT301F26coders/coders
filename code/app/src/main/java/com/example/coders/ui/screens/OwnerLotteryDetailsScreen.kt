@@ -18,7 +18,7 @@ import com.example.coders.Campsite
 import com.example.coders.CampsiteRepo
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
-import com.example.coders.LOTTERY_TIME_ZONE_ID
+import com.example.coders.LOTTERY_TIME_ZONE_LABEL
 import com.example.coders.ProfileRepo
 
 private fun formatLotteryDateTime(date: String, time: String): String {
@@ -289,7 +289,7 @@ fun OwnerLotteryDetailsScreen(
                         Text(campsiteLocations)
 
                         Text(
-                            text = "Times shown in $LOTTERY_TIME_ZONE_ID",
+                            text = "Times shown in $LOTTERY_TIME_ZONE_LABEL",
                             style = MaterialTheme.typography.bodySmall
                         )
 

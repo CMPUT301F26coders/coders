@@ -17,7 +17,7 @@ import com.example.coders.Campsite
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
 import com.example.coders.LotteryClock
-import com.example.coders.LOTTERY_TIME_ZONE_ID
+import com.example.coders.LOTTERY_TIME_ZONE_LABEL
 import com.example.coders.SignedInProfile
 import com.example.coders.UserSession
 import com.example.coders.ViewMode
@@ -268,7 +268,7 @@ fun CampsiteDetailsScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = "Lottery times: $LOTTERY_TIME_ZONE_ID",
+                    text = "Lottery times: $LOTTERY_TIME_ZONE_LABEL",
                     style = MaterialTheme.typography.bodySmall
                 )
 

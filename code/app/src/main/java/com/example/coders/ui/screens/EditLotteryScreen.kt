@@ -26,6 +26,7 @@ import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
 import com.example.coders.LotteryClock
 import com.example.coders.LOTTERY_TIME_ZONE_ID
+import com.example.coders.LOTTERY_TIME_ZONE
 import com.example.coders.ProfileRepo
 
 import java.util.Calendar
@@ -201,7 +202,7 @@ fun EditLotteryScreen(
 
 
         val calendar = Calendar.getInstance(
-            TimeZone.getTimeZone(LOTTERY_TIME_ZONE_ID)
+            TimeZone.getTimeZone("GMT${LOTTERY_TIME_ZONE.id}")
         )
 
         if (date.isNotEmpty()) {

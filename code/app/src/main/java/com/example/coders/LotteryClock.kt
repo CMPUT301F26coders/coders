@@ -5,7 +5,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,7 +64,7 @@ object LotteryClock {
         val estimatedEpoch = serverEpoch + (elapsedNow - elapsedAtAnchor)
         return LocalDateTime.ofInstant(
             Instant.ofEpochMilli(estimatedEpoch),
-            ZoneId.of(LOTTERY_TIME_ZONE_ID)
+            LOTTERY_TIME_ZONE
         )
     }
 }

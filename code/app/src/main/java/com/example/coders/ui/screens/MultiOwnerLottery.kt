@@ -196,7 +196,7 @@ fun MultiOwnerLotteryScreen(
     // Opens the calendar to select a date.
     fun openCalendar(saveDate: (String) -> Unit) {
         val calendar = Calendar.getInstance(
-            TimeZone.getTimeZone("${LOTTERY_TIME_ZONE.id}")
+            TimeZone.getTimeZone("GMT${LOTTERY_TIME_ZONE.id}")
         )
 
         DatePickerDialog(
@@ -217,7 +217,7 @@ fun MultiOwnerLotteryScreen(
     // NEW: Opens the clock to select a time.
     fun openTimePicker(saveTime: (String) -> Unit) {
         val calendar = Calendar.getInstance(
-            TimeZone.getTimeZone("${LOTTERY_TIME_ZONE.id}")
+            TimeZone.getTimeZone("GMT${LOTTERY_TIME_ZONE.id}")
         )
 
         TimePickerDialog(
@@ -603,7 +603,7 @@ fun MultiOwnerLotteryScreen(
         Button(
             onClick = {
                 val calendar = Calendar.getInstance(
-                    TimeZone.getTimeZone("${LOTTERY_TIME_ZONE.id}")
+                    TimeZone.getTimeZone("GMT${LOTTERY_TIME_ZONE.id}")
                 )
 
                 DatePickerDialog(
@@ -650,7 +650,7 @@ fun MultiOwnerLotteryScreen(
         Button(
             onClick = {
                 val calendar = Calendar.getInstance(
-                    TimeZone.getTimeZone("${LOTTERY_TIME_ZONE.id}")
+                    TimeZone.getTimeZone("GMT${LOTTERY_TIME_ZONE.id}")
                 )
 
                 DatePickerDialog(
