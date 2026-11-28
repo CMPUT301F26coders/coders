@@ -16,6 +16,7 @@ import androidx.navigation.NavController
 import com.example.coders.Campsite
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
+import com.example.coders.LOTTERY_TIME_ZONE_ID
 import com.example.coders.SignedInProfile
 import com.example.coders.UserSession
 import com.example.coders.ViewMode
@@ -74,9 +75,15 @@ fun CampsiteDetailsScreen(
         onDispose { registration.remove() }
     }
 
+    // Keep active lotteries visible throughout their lifecycle. Filtering by
+    // isRegistrationOpen() here hid newly created lotteries until registration
+    // started, even though the join action already checks that window below.
     val activeLotteries = campsiteLotteries
-        .filter { lottery -> lottery.isRegistrationOpen() }
-        .sortedWith(compareBy<Lottery> { it.registrationEndDate }.thenBy { it.id })
+        .filter { lottery ->
+            lottery.status == com.example.coders.CampOwnerLotteryStatus.Active &&
+                !lottery.drawCompleted
+        }
+        .sortedWith(compareBy<Lottery> { it.registrationStartDate }.thenBy { it.id })
     val entrantId = signedInProfile?.id.orEmpty()
     val canJoinLotteries =
         UserSession.viewMode == ViewMode.ENTRANT &&
@@ -235,6 +242,17 @@ fun CampsiteDetailsScreen(
                     text = "Waiting list: $waitlistSize$capacityText $entrantNoun",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("waitlistStatus_${lottery.id}")
+                )
+
+                Text(
+                    text = "Registration: ${lottery.registrationStartDate} " +
+                        "${lottery.registrationStartTime} to " +
+                        "${lottery.registrationEndDate} ${lottery.registrationEndTime}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = "Lottery times: $LOTTERY_TIME_ZONE_ID",
+                    style = MaterialTheme.typography.bodySmall
                 )
 
                 if (!hasJoined && joinBlockedReason != null) {

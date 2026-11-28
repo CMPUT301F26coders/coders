@@ -26,6 +26,10 @@ import android.util.Log
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
+
+/** All lottery dates and times use Edmonton local time. */
+const val LOTTERY_TIME_ZONE_ID = "America/Edmonton"
 
 data class Profile(
     val name: String = "",
@@ -214,7 +218,8 @@ data class Lottery (
     val registrationStartTime: String = "",
     val registrationEndTime: String = "",
     val bookingStartTime: String = "",
-    val bookingEndTime: String = ""
+    val bookingEndTime: String = "",
+    val timeZoneId: String = ""
 
 )
 
@@ -227,7 +232,10 @@ data class Lottery (
  * drawn, and the supplied time is within its registration period. Invalid or missing
  * dates or times are treated as closed so older incomplete records cannot accept entries.
  */
-fun Lottery.isRegistrationOpen(now: LocalDateTime = LocalDateTime.now()): Boolean {
+private fun Lottery.lotteryZone(): ZoneId =
+    ZoneId.of(LOTTERY_TIME_ZONE_ID)
+
+fun Lottery.isRegistrationOpen(now: LocalDateTime? = null): Boolean {
     if (status != CampOwnerLotteryStatus.Active || drawCompleted) {
         return false
     }
@@ -252,7 +260,8 @@ fun Lottery.isRegistrationOpen(now: LocalDateTime = LocalDateTime.now()): Boolea
 
     val registrationStart = LocalDateTime.of(registrationStartDate, registrationStartTime)
     val registrationEnd = LocalDateTime.of(registrationEndDate, registrationEndTime)
-    return !now.isBefore(registrationStart) && now.isBefore(registrationEnd)
+    val currentTime = now ?: LocalDateTime.now(lotteryZone())
+    return !currentTime.isBefore(registrationStart) && currentTime.isBefore(registrationEnd)
 }
 
 // The following messages and function were added using Anthropic, Claude Code, "Implement
@@ -279,7 +288,7 @@ object WaitlistJoinErrors {
  */
 fun Lottery.waitlistJoinError(
     entrantId: String,
-    now: LocalDateTime = LocalDateTime.now()
+    now: LocalDateTime? = null
 ): String? = when {
     entrantId.isBlank() -> WaitlistJoinErrors.MISSING_ENTRANT
     entrantId == campOwnerId || entrantId in participatingOwnerIds ->
@@ -314,7 +323,7 @@ enum class EntrantWaitlistStatus {
  */
 fun Lottery.entrantWaitlistStatus(
     entrantId: String,
-    now: LocalDateTime = LocalDateTime.now()
+    now: LocalDateTime? = null
 ): EntrantWaitlistStatus = when {
     drawCompleted || status == CampOwnerLotteryStatus.Drawn ->
         if (entrantId in winnerEntrantIds) {
@@ -2506,7 +2515,7 @@ class ConversationRepo {
     
             val closingDateTime = LocalDateTime.of(closingDate, closingTime)
     
-            if (!LocalDateTime.now().isBefore(closingDateTime)) {
+            if (!LocalDateTime.now(existing.lotteryZone()).isBefore(closingDateTime)) {
                 throw IllegalStateException("Registration has already ended.")
             }
     
@@ -2530,7 +2539,8 @@ class ConversationRepo {
                     "registrationStartTime" to record.registrationStartTime,
                     "registrationEndTime" to record.registrationEndTime,
                     "bookingStartTime" to record.bookingStartTime,
-                    "bookingEndTime" to record.bookingEndTime
+                    "bookingEndTime" to record.bookingEndTime,
+                    "timeZoneId" to record.timeZoneId
                 )
             )
     
@@ -2653,7 +2663,7 @@ class ConversationRepo {
             // lottery", 2026-11-27.
             // Rejects inactive lotteries, duplicate joins, lottery managers, and full
             // waitlists. The transaction re-reads the document, so double taps can't add twice.
-            val now = LocalDateTime.now()
+            val now = LocalDateTime.now(lottery.lotteryZone())
             lottery.waitlistJoinError(entrantId, now)?.let { message ->
                 throw IllegalStateException(message)
             }
@@ -2780,7 +2790,7 @@ class ConversationRepo {
                 )
             }
 
-            if (LocalDateTime.now().isBefore(closingDateTime)) {
+            if (LocalDateTime.now(lottery.lotteryZone()).isBefore(closingDateTime)) {
                 throw IllegalStateException("Registration has not ended yet.")
             }
 
@@ -2936,7 +2946,8 @@ class ConversationRepo {
     private fun withRelationshipIds(lottery: Lottery): Lottery = lottery.copy(
         campsiteIds = (lottery.campsiteIds + lottery.campsites.map { it.id })
             .filter(String::isNotBlank)
-            .distinct()
+            .distinct(),
+        timeZoneId = LOTTERY_TIME_ZONE_ID
     )
 
     /**
