@@ -17,9 +17,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import com.example.coders.AuthManager
 import com.example.coders.Lottery
+import com.example.coders.LotteryClock
 import com.example.coders.ProfileRepo
 import kotlinx.coroutines.delay
-import com.example.coders.LOTTERY_TIME_ZONE
 import java.time.LocalTime
 
 import com.google.firebase.Firebase
@@ -83,12 +83,12 @@ fun OwnerLotteryWaitlistScreen(
     var errorMessage by remember { mutableStateOf("") }
     var resultMessage by remember { mutableStateOf("") }
 
-    var now by remember { mutableStateOf(LocalDateTime.now(LOTTERY_TIME_ZONE)) }
+    var now by remember { mutableStateOf(LotteryClock.now()) }
 
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
-            now = LocalDateTime.now(LOTTERY_TIME_ZONE)
+            now = LotteryClock.now()
         }
     }
 
@@ -330,7 +330,7 @@ fun OwnerLotteryWaitlistScreen(
                                 )
                             }
 
-                            !now.isBefore(end)
+                            now?.let { !it.isBefore(end) } ?: false
                         }.getOrDefault(false)
             ) {
                 Text(
