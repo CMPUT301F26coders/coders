@@ -24,6 +24,7 @@ import com.example.coders.AuthManager
 import com.example.coders.CampsiteRepo
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
+import com.example.coders.LotteryClock
 import com.example.coders.LOTTERY_TIME_ZONE_ID
 import com.example.coders.ProfileRepo
 
@@ -32,7 +33,6 @@ import java.util.Locale
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 import java.util.TimeZone
 import kotlinx.coroutines.delay
 
@@ -255,19 +255,18 @@ fun EditLotteryScreen(
 
     val currentLottery = lottery
 
-    var now by remember {
-        mutableStateOf(LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID)))
-    }
+    var now by remember { mutableStateOf(LotteryClock.now()) }
 
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
-            now = LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID))
+            now = LotteryClock.now()
         }
     }
 
     // Match the repository's deadline check, including the registration end time.
-    val registrationEnded = if (currentLottery == null) {
+    val synchronizedNow = now
+    val registrationEnded = if (currentLottery == null || synchronizedNow == null) {
         false
     } else {
         val closingDateTime = runCatching {
@@ -277,7 +276,7 @@ fun EditLotteryScreen(
                 else LocalTime.parse(currentLottery.registrationEndTime)
             )
         }.getOrNull()
-        closingDateTime == null || !now.isBefore(closingDateTime)
+        closingDateTime == null || !synchronizedNow.isBefore(closingDateTime)
     }
 
     /**
@@ -361,7 +360,14 @@ fun EditLotteryScreen(
 
                     Spacer(modifier = Modifier.height(25.dp))
 
-                    if (registrationEnded) {
+                    if (synchronizedNow == null) {
+
+                        Text(
+                            text = "Unable to verify Edmonton time. Connect to the internet to edit this lottery.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+
+                    } else if (registrationEnded) {
 
                         Text(
                             text = "Registration has already ended. " +

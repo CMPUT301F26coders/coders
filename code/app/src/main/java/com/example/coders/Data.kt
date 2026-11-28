@@ -233,9 +233,6 @@ data class Lottery (
  * drawn, and the supplied time is within its registration period. Invalid or missing
  * dates or times are treated as closed so older incomplete records cannot accept entries.
  */
-private fun Lottery.lotteryZone(): ZoneId =
-    ZoneId.of(LOTTERY_TIME_ZONE_ID)
-
 fun Lottery.isRegistrationOpen(now: LocalDateTime? = null): Boolean {
     if (status != CampOwnerLotteryStatus.Active || drawCompleted) {
         return false
@@ -261,7 +258,7 @@ fun Lottery.isRegistrationOpen(now: LocalDateTime? = null): Boolean {
 
     val registrationStart = LocalDateTime.of(registrationStartDate, registrationStartTime)
     val registrationEnd = LocalDateTime.of(registrationEndDate, registrationEndTime)
-    val currentTime = now ?: LocalDateTime.now(lotteryZone())
+    val currentTime = now ?: LotteryClock.now() ?: return false
     return !currentTime.isBefore(registrationStart) && currentTime.isBefore(registrationEnd)
 }
 
@@ -2516,7 +2513,9 @@ class ConversationRepo {
     
             val closingDateTime = LocalDateTime.of(closingDate, closingTime)
     
-            if (!LocalDateTime.now(existing.lotteryZone()).isBefore(closingDateTime)) {
+            val now = LotteryClock.now()
+                ?: throw IllegalStateException("Unable to verify current time. Connect and try again.")
+            if (!now.isBefore(closingDateTime)) {
                 throw IllegalStateException("Registration has already ended.")
             }
     
@@ -2664,7 +2663,8 @@ class ConversationRepo {
             // lottery", 2026-11-27.
             // Rejects inactive lotteries, duplicate joins, lottery managers, and full
             // waitlists. The transaction re-reads the document, so double taps can't add twice.
-            val now = LocalDateTime.now(lottery.lotteryZone())
+            val now = LotteryClock.now()
+                ?: throw IllegalStateException("Unable to verify current time. Connect and try again.")
             lottery.waitlistJoinError(entrantId, now)?.let { message ->
                 throw IllegalStateException(message)
             }
@@ -2791,7 +2791,9 @@ class ConversationRepo {
                 )
             }
 
-            if (LocalDateTime.now(lottery.lotteryZone()).isBefore(closingDateTime)) {
+            val now = LotteryClock.now()
+                ?: throw IllegalStateException("Unable to verify current time. Connect and try again.")
+            if (now.isBefore(closingDateTime)) {
                 throw IllegalStateException("Registration has not ended yet.")
             }
 

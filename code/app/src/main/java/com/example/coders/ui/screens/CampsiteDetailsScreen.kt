@@ -16,14 +16,13 @@ import androidx.navigation.NavController
 import com.example.coders.Campsite
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
+import com.example.coders.LotteryClock
 import com.example.coders.LOTTERY_TIME_ZONE_ID
 import com.example.coders.SignedInProfile
 import com.example.coders.UserSession
 import com.example.coders.ViewMode
 import com.example.coders.isRegistrationOpen
 import com.example.coders.waitlistJoinError
-import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.coroutines.delay
 
 /**
@@ -82,13 +81,13 @@ fun CampsiteDetailsScreen(
     // isRegistrationOpen() here hid newly created lotteries until registration
     // started, even though the join action already checks that window below.
     var now by remember {
-        mutableStateOf(LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID)))
+        mutableStateOf(LotteryClock.now())
     }
 
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
-            now = LocalDateTime.now(ZoneId.of(LOTTERY_TIME_ZONE_ID))
+            now = LotteryClock.now()
         }
     }
 
@@ -216,7 +215,11 @@ fun CampsiteDetailsScreen(
                 val hasJoined =
                     lottery.id in joinedLotteryIds || entrantId in lottery.waitlistEntrantIds
                 val isJoiningThisLottery = joiningLotteryId == lottery.id
-                val joinBlockedReason = lottery.waitlistJoinError(entrantId, now)
+                val joinBlockedReason = if (now == null) {
+                    "Unable to verify Edmonton time. Connect to the internet to join."
+                } else {
+                    lottery.waitlistJoinError(entrantId, now)
+                }
                 val waitlistSize = lottery.waitlistEntrantIds.distinct().size
 
                 Spacer(modifier = Modifier.height(12.dp))
