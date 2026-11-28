@@ -27,8 +27,12 @@ import com.example.coders.ProfileRepo
 
 import java.util.Calendar
 import java.util.Locale
-import java.text.SimpleDateFormat
-import java.util.Date
+import com.example.coders.LOTTERY_TIME_ZONE
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.util.TimeZone
+import kotlinx.coroutines.delay
 
 /**
  * Displays the edit lottery screen for a campsite owner.
@@ -182,7 +186,9 @@ fun EditLotteryScreen(
     ) {
 
 
-        val calendar = Calendar.getInstance()
+        val calendar = Calendar.getInstance(
+            TimeZone.getTimeZone("GMT${LOTTERY_TIME_ZONE.id}")
+        )
 
         if (date.isNotEmpty()) {
 
@@ -223,22 +229,37 @@ fun EditLotteryScreen(
 
     val currentLottery = lottery
 
-    val today = SimpleDateFormat(
-        "yyyy-MM-dd",
-        Locale.US
-    ).format(Date())
+    var now by remember {
+        mutableStateOf(LocalDateTime.now(LOTTERY_TIME_ZONE))
+    }
 
-    // Check the ORIGINAL registration end date.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = LocalDateTime.now(LOTTERY_TIME_ZONE)
+        }
+    }
+
+// Check the ORIGINAL registration end date and time.
     val registrationEnded = if (currentLottery == null) {
-
         false
-
-
-
     } else {
+        runCatching {
+            val endDate = LocalDate.parse(
+                currentLottery.registrationEndDate
+            )
 
-        currentLottery.registrationEndDate.isEmpty() ||
-                today >= currentLottery.registrationEndDate
+            val end = if (currentLottery.registrationEndTime.isBlank()) {
+                endDate.plusDays(1).atStartOfDay()
+            } else {
+                LocalDateTime.of(
+                    endDate,
+                    LocalTime.parse(currentLottery.registrationEndTime)
+                )
+            }
+
+            !now.isBefore(end)
+        }.getOrDefault(true)
     }
 
     /**
