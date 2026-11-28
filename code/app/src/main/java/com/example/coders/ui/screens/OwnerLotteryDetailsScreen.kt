@@ -294,17 +294,11 @@ fun OwnerLotteryDetailsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "From: " +
-                                    currentLottery.availabilityStartDate.ifEmpty {
-                                        "Not set"
-                                    }
+                            text = "From: ${currentLottery.availabilityStartDate} at ${currentLottery.availabilityStartTime}"
                         )
 
                         Text(
-                            text = "To: " +
-                                    currentLottery.availabilityEndDate.ifEmpty {
-                                        "Not set"
-                                    }
+                            text = "To: ${currentLottery.availabilityEndDate} at ${currentLottery.availabilityEndTime}"
                         )
 
                         Spacer(modifier = Modifier.height(25.dp))
@@ -319,11 +313,11 @@ fun OwnerLotteryDetailsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "From: ${currentLottery.registrationStartDate}"
+                            text = "From: ${currentLottery.registrationStartDate} at ${currentLottery.registrationStartTime}"
                         )
 
                         Text(
-                            text = "To: ${currentLottery.registrationEndDate}"
+                            text = "To: ${currentLottery.registrationEndDate} at ${currentLottery.registrationEndTime}"
                         )
 
                         Spacer(modifier = Modifier.height(25.dp))
@@ -338,11 +332,11 @@ fun OwnerLotteryDetailsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "From: ${currentLottery.bookingStartDate}"
+                            text = "From: ${currentLottery.bookingStartDate} at ${currentLottery.bookingStartTime}"
                         )
 
                         Text(
-                            text = "To: ${currentLottery.bookingEndDate}"
+                            text = "To: ${currentLottery.bookingEndDate} at ${currentLottery.bookingEndTime}"
                         )
 
                         Spacer(modifier = Modifier.height(25.dp))
