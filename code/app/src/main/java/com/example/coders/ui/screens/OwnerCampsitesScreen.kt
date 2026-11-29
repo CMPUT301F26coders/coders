@@ -138,6 +138,7 @@ fun OwnerCampsitesScreen(
                 OwnerCampsiteCard(
                     campsite = campsite,
                     onDetailsClick = { navController.navigate("campsiteDetails/${campsite.id}") },
+                    onBookedDatesClick = { navController.navigate("booked_dates/${campsite.id}") },
                     onDeleteClick = { campsiteToDelete = campsite }
                 )
                 Spacer(modifier = Modifier.height(25.dp))
@@ -184,7 +185,8 @@ fun OwnerCampsitesScreen(
 fun OwnerCampsiteCard(
     campsite: Campsite,
     onDetailsClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    onBookedDatesClick: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -208,6 +210,12 @@ fun OwnerCampsiteCard(
                 Text(text = campsite.name, fontSize = 22.sp)
                 Text(text = campsite.location, fontSize = 10.sp)
                 Text(text = "${campsite.capacity} guests", fontSize = 14.sp)
+                TextButton(
+                    onClick = onBookedDatesClick,
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                ) {
+                    Text("Booked Dates")
+                }
             }
 
             CampsiteQrCodeImage(

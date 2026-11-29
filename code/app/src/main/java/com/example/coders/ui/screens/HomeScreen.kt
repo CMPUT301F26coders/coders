@@ -66,9 +66,9 @@ fun HomeContent(
     val notificationRepo = remember { NotificationRepo() }
     var notifications by remember(profile?.id) { mutableStateOf<List<Notification>>(emptyList()) }
     var notificationError by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(profile?.id, notificationRepo) {
+    DisposableEffect(profile?.id, profile?.receiveNotifications, notificationRepo) {
         val userId = profile?.id
-        val registration = if (!userId.isNullOrBlank()) {
+        val registration = if (!userId.isNullOrBlank() && profile?.receiveNotifications != false) {
             notificationRepo.listenForUserNotifications(
                 userId = userId,
                 onUpdate = { notifications = it },
@@ -124,7 +124,9 @@ fun HomeContent(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        if (notifications.isEmpty() && notificationError == null) {
+        if (profile?.receiveNotifications == false) {
+            Text("In-app notifications are turned off.", modifier = Modifier.fillMaxWidth())
+        } else if (notifications.isEmpty() && notificationError == null) {
             Text("You don't have any notifications yet.", modifier = Modifier.fillMaxWidth())
         } else {
             notifications.forEach { notification ->

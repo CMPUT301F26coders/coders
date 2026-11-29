@@ -114,7 +114,8 @@ fun ProfileScreen(navController: NavController) {
                     } else {
                         db.collection("profiles").document(id).get()
                             .addOnSuccessListener {
-                                dnd = it.getBoolean("doNotDisturb") ?: false
+                                dnd = it.getBoolean("doNotDisturb")
+                                    ?: !(it.getBoolean("receiveNotifications") ?: true)
                                 context.getSharedPreferences(
                                     "entrant_notification_settings",
                                     Context.MODE_PRIVATE
@@ -499,7 +500,12 @@ fun ProfileScreen(navController: NavController) {
                     val p = user ?: return@Button
                     busy = true
                     db.collection("profiles").document(p.id)
-                        .update("doNotDisturb", requested)
+                        .update(
+                            mapOf(
+                                "doNotDisturb" to requested,
+                                "receiveNotifications" to !requested
+                            )
+                        )
                         .addOnSuccessListener {
                             dnd = requested
                             context.getSharedPreferences(
