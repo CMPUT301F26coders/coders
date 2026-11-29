@@ -313,7 +313,7 @@ private fun WaitlistCard(
             "Registration closed · waiting for the draw" to
                 MaterialTheme.colorScheme.onSurfaceVariant
         EntrantWaitlistStatus.Selected ->
-            "Selected! View your available dates below." to Color(0xFF2E7D32)
+            "Selected! Choose your campsite and dates below." to Color(0xFF2E7D32)
         EntrantWaitlistStatus.NotSelected ->
             "Not selected this time" to MaterialTheme.colorScheme.error
     }
@@ -365,7 +365,8 @@ private fun WaitlistCard(
                         .fillMaxWidth()
                         .testTag("viewAvailableDates_${lottery.id}")
                 ) {
-                    Text("View Available Dates")
+
+                    Text("Choose Campsite & Dates")
                 }
             }
 
