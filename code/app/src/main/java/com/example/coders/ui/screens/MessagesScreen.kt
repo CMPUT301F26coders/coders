@@ -24,6 +24,9 @@ import androidx.compose.runtime.*
 import com.example.coders.ConversationRepo
 import com.example.coders.CampsiteRepo
 import com.example.coders.ProfileRepo
+import com.example.coders.ViewMode
+import com.example.coders.UserSession
+import com.example.coders.ReservationRepo
 import com.example.coders.MessageSummary
 import com.example.coders.MessageBox
 
@@ -44,6 +47,8 @@ fun MessagesScreen(navController: NavController) {
     val conversationRepo = remember { ConversationRepo() }
     val profileRepo = remember { ProfileRepo() }
     val campsiteRepo = remember { CampsiteRepo() }
+    val reservationRepo = remember { ReservationRepo() }
+
 
     var conversations by remember(profile?.id) {
         mutableStateOf<List<Conversation>>(emptyList())
@@ -56,6 +61,57 @@ fun MessagesScreen(navController: NavController) {
     var loadError by remember(profile?.id) {
         mutableStateOf<String?>(null)
     }
+
+    DisposableEffect(profile?.id, UserSession.viewMode, reservationRepo) {
+        val userId = profile?.id
+
+        val listener = if (!userId.isNullOrBlank()) {
+            when (UserSession.viewMode) {
+                ViewMode.ENTRANT -> {
+                    reservationRepo.listenForEntrantReservations(
+                        entrantId = userId,
+                        onUpdate = { reservations ->
+                            reservations.forEach { reservation ->
+                                conversationRepo.createConversationsForReservation(
+                                    reservation
+                                )
+                            }
+                        },
+                        onError = { error ->
+                            Log.e("MessagesScreen", "Failed to load reservations", error)
+                        }
+                    )
+                }
+
+                ViewMode.CAMP_OWNER -> {
+                    reservationRepo.listenForOwnerReservations(
+                        campOwnerId = userId,
+                        onUpdate = { reservations ->
+                            reservations.forEach { reservation ->
+                                conversationRepo.createConversationsForReservation(
+                                    reservation
+                                )
+                            }
+                        },
+                        onError = { error ->
+                            Log.e("MessagesScreen", "Failed to load reservations", error)
+                        }
+                    )
+                }
+
+                else -> null
+            }
+        } else {
+            null
+        }
+
+        onDispose {
+            listener?.remove()
+        }
+    }
+
+
+
 
     // Listen for conversations belonging to the signed-in user
     DisposableEffect(profile?.id, conversationRepo) {
