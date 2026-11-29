@@ -33,6 +33,8 @@ import com.example.coders.CampsiteRepo
 import com.example.coders.EntrantWaitlistStatus
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
+import com.example.coders.Reservation
+import com.example.coders.ReservationRepo
 import com.example.coders.entrantWaitlistStatus
 import com.example.coders.waitlistLeaveError
 
@@ -53,12 +55,14 @@ fun EntrantWaitlistsScreen(navController: NavController) {
     val authManager = remember { AuthManager(context.applicationContext) }
     val lotteryRepo = remember { LotteryRepo() }
     val campsiteRepo = remember { CampsiteRepo() }
+    val reservationRepo = remember { ReservationRepo() }
 
     // null while the entrant ID or their lotteries are still loading.
     var entrantId by remember { mutableStateOf<String?>(null) }
     var lotteries by remember { mutableStateOf<List<Lottery>?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
     var campsiteNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var entrantReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         entrantId = authManager.getCurrentUserId().orEmpty()
@@ -85,6 +89,21 @@ fun EntrantWaitlistsScreen(navController: NavController) {
         onDispose { registration?.remove() }
     }
 
+    DisposableEffect(entrantId, reservationRepo) {
+        val id = entrantId
+        val registration = if (!id.isNullOrBlank()) {
+            reservationRepo.listenForEntrantReservations(
+                entrantId = id,
+                onUpdate = { entrantReservations = it },
+                onError = { entrantReservations = emptyList() }
+            )
+        } else {
+            entrantReservations = emptyList()
+            null
+        }
+        onDispose { registration?.remove() }
+    }
+
     // Looks up the names of campsites in the joined lotteries that haven't been loaded yet.
     val campsiteIds = lotteries.orEmpty().flatMap { it.campsiteIds }.distinct()
     LaunchedEffect(campsiteIds) {
@@ -98,7 +117,17 @@ fun EntrantWaitlistsScreen(navController: NavController) {
     }
 
     val id = entrantId.orEmpty()
-    val sortedLotteries = lotteries.orEmpty().sortedWith(
+    // Keep waitlists that still need action: waiting for registration/draw, or winners
+    // who have not yet saved their campsite and dates. Completed losses and winners who
+    // already picked dates continue through their result notification/reservation instead.
+    val lotteriesNeedingAction = lotteries.orEmpty().filter { lottery ->
+        when (lottery.entrantWaitlistStatus(id)) {
+            EntrantWaitlistStatus.NotSelected -> false
+            EntrantWaitlistStatus.Selected -> entrantReservations.none { it.lotteryId == lottery.id }
+            else -> true
+        }
+    }
+    val sortedLotteries = lotteriesNeedingAction.sortedWith(
         compareBy<Lottery> { it.entrantWaitlistStatus(id).ordinal }
             .thenBy { it.registrationEndDate }
             .thenBy { it.id }

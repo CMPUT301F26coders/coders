@@ -260,6 +260,7 @@ fun EntrantReservationsScreen(navController: NavController) {
                 entrantId = entrantId.orEmpty(),
                 rulesAccepted = rulesAccepted,
                 acknowledgedAt = acknowledgedAt,
+                campsiteName = campsiteName(reservation),
                 onComplete = onComplete
             )
         }

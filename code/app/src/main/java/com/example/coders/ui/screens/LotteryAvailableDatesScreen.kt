@@ -396,7 +396,10 @@ fun LotteryAvailableDatesScreen(navController: NavController, lotteryId: String)
                                 ) { error ->
                                     isSaving = false
                                     if (error == null) {
-                                        navController.navigate("entrantreservations")
+                                        navController.navigate("mystuff") {
+                                            popUpTo("mystuff") { inclusive = false }
+                                            launchSingleTop = true
+                                        }
                                     } else {
                                         saveError = error.message
                                             ?: "Unable to save your choice. Please try again."

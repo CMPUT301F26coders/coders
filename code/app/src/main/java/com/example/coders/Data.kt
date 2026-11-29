@@ -3156,6 +3156,7 @@ class ReservationRepo {
         entrantId: String,
         rulesAccepted: Boolean,
         acknowledgedAt: LocalDateTime = LocalDateTime.now(),
+        campsiteName: String = reservation.campsite.name,
         onComplete: (Exception?) -> Unit = {}
     ) {
         reservation.confirmationError(entrantId, rulesAccepted)?.let { message ->
@@ -3173,10 +3174,14 @@ class ReservationRepo {
                 "rulesAcknowledgedAt" to confirmed.rulesAcknowledgedAt
             )
         )
-        val campsiteName = reservation.campsite.name.ifBlank { "the campsite" }
+        val displayCampsiteName = campsiteName.ifBlank { "the campsite" }
+        val reservationDates = reservation.dates.ifBlank {
+            "${reservation.startDate} to ${reservation.endDate}"
+        }
         val notification = Notification(
             title = "Reservation Confirmed",
-            content = "Your reservation at $campsiteName for ${reservation.dates} is confirmed.",
+            content = "Your reservation at $displayCampsiteName for $reservationDates is confirmed. " +
+                "Reservation ID: ${reservation.id}",
             date = LocalDate.now(LOTTERY_TIME_ZONE).toString(),
             id = UUID.nameUUIDFromBytes(
                 "reservation-confirmed:${reservation.id}:$entrantId".toByteArray()
