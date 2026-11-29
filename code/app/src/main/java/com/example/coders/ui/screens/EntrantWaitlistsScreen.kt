@@ -98,16 +98,11 @@ fun EntrantWaitlistsScreen(navController: NavController) {
     }
 
     val id = entrantId.orEmpty()
-    // A waitlist is complete once the owner has drawn winners. Entrants receive the
-    // outcome notification, and winners can continue from My Reservations, so completed
-    // lotteries should no longer clutter the active waitlists screen.
-    val sortedLotteries = lotteries.orEmpty()
-        .filterNot { it.drawCompleted || it.status == com.example.coders.CampOwnerLotteryStatus.Drawn }
-        .sortedWith(
+    val sortedLotteries = lotteries.orEmpty().sortedWith(
         compareBy<Lottery> { it.entrantWaitlistStatus(id).ordinal }
             .thenBy { it.registrationEndDate }
             .thenBy { it.id }
-        )
+    )
 
     // The following leave state and dialogs were added using Anthropic, Claude Code, "Implement
     // US 01.02.02: allow an entrant to leave a campsite lottery waiting list", 2026-11-28.
