@@ -2340,7 +2340,16 @@ class ConversationRepo {
             return
         }
 
-        reservation.entrantIds.distinct().forEach { entrantId ->
+        if (reservation.status != ReservationStatus.Active &&
+            reservation.status != ReservationStatus.Past
+        ) {
+            return
+        }
+
+        reservation.entrantIds
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { entrantId ->
 
             val conversationId = "${reservation.id}_${entrantId}"
 
@@ -3074,7 +3083,12 @@ class ReservationRepo {
 
         batch.commit()
             .addOnSuccessListener {
-                ConversationRepo().createConversationsForReservation(record)
+                if (record.status == ReservationStatus.Active ||
+                    record.status == ReservationStatus.Past
+                ) {
+                    ConversationRepo().createConversationsForReservation(record)
+                }
+
                 onComplete(null)
             }
             .addOnFailureListener { error ->
@@ -3156,8 +3170,13 @@ class ReservationRepo {
             )
         )
         batch.commit()
-            .addOnSuccessListener { onComplete(null) }
-            .addOnFailureListener { error -> onComplete(error) }
+            .addOnSuccessListener {
+                ConversationRepo().createConversationsForReservation(confirmed)
+                onComplete(null)
+            }
+            .addOnFailureListener { error ->
+                onComplete(error)
+            }
     }
 
     /**
