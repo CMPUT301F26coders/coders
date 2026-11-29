@@ -2333,59 +2333,52 @@ class ConversationRepo {
      * @param reservation The reservation to create a conversation for
      */
     fun createConversationsForReservation(
-        reservation: Reservation,
+        reservation: Reservation
     ) {
-        val owner = reservation.campOwner
-        val campsite = reservation.campsite
-
-        // Use actual participants, not placeholder profiles.
         if (reservation.campOwnerId.isBlank() ||
             reservation.campsiteId.isBlank() ||
-            reservation.entrants.isEmpty()
+            reservation.entrantIds.isEmpty()
         ) {
             return
         }
 
-        val tasks = reservation.entrants.distinctBy { it.id }.map { entrant ->
+        if (reservation.status != ReservationStatus.Active &&
+            reservation.status != ReservationStatus.Past
+        ) {
+            return
+        }
 
-            // Stable ID prevents duplicate conversations if retried.
-            val conversationId = "${reservation.id}_${entrant.id}"
+        reservation.entrantIds
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { entrantId ->
+
+            val conversationId = "${reservation.id}_${entrantId}"
 
             val conversation = Conversation(
                 id = conversationId,
-                campOwner = owner,
-                entrant = entrant,
-                campsite = campsite,
                 messages = emptyList(),
                 campOwnerId = reservation.campOwnerId,
-                entrantId = entrant.id,
+                entrantId = entrantId,
                 campsiteId = reservation.campsiteId,
                 participantIds = listOf(
                     reservation.campOwnerId,
-                    entrant.id
+                    entrantId
                 )
             )
 
             val document = conversationRef.document(conversationId)
 
-            // Create only if it doesn't already exist.
             db.runTransaction { transaction ->
                 val existing = transaction.get(document)
 
                 if (!existing.exists()) {
                     transaction.set(document, conversation)
                 }
+            }.addOnFailureListener { error ->
+                Log.e("ConversationRepo", "Failed to create conversation", error)
             }
         }
-
-        Tasks.whenAll(tasks)
-            .addOnFailureListener { error ->
-                Log.e(
-                    "ConversationRepo",
-                    "Failed to create conversations",
-                    error
-                )
-            }
     }
 
 }
@@ -3092,7 +3085,12 @@ class ReservationRepo {
 
         batch.commit()
             .addOnSuccessListener {
-                ConversationRepo().createConversationsForReservation(record)
+                if (record.status == ReservationStatus.Active ||
+                    record.status == ReservationStatus.Past
+                ) {
+                    ConversationRepo().createConversationsForReservation(record)
+                }
+
                 onComplete(null)
             }
             .addOnFailureListener { error ->
@@ -3191,8 +3189,13 @@ class ReservationRepo {
         )
         batch.set(db.collection("notification").document(notification.id), notification)
         batch.commit()
-            .addOnSuccessListener { onComplete(null) }
-            .addOnFailureListener { error -> onComplete(error) }
+            .addOnSuccessListener {
+                ConversationRepo().createConversationsForReservation(confirmed)
+                onComplete(null)
+            }
+            .addOnFailureListener { error ->
+                onComplete(error)
+            }
     }
 
     /**

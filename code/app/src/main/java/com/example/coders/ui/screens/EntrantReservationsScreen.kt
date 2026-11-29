@@ -29,6 +29,7 @@ import com.example.coders.confirmationError
 import com.example.coders.confirmedWithRulesAcknowledgement
 import com.example.coders.rulesAndPolicies
 import java.time.LocalDateTime
+import com.example.coders.ConversationRepo
 
 private enum class EntrantReservationTab(
     val label: String,

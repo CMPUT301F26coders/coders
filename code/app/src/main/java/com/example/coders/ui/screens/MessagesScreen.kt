@@ -26,8 +26,10 @@ import com.example.coders.CampsiteRepo
 import com.example.coders.ProfileRepo
 import com.example.coders.MessageSummary
 import com.example.coders.MessageBox
-
-
+import com.example.coders.ReservationRepo
+import com.example.coders.ReservationStatus
+import com.example.coders.ViewMode
+import com.example.coders.UserSession
 
 
 /**
@@ -44,6 +46,7 @@ fun MessagesScreen(navController: NavController) {
     val conversationRepo = remember { ConversationRepo() }
     val profileRepo = remember { ProfileRepo() }
     val campsiteRepo = remember { CampsiteRepo() }
+    val reservationRepo = remember { ReservationRepo() }
 
     var conversations by remember(profile?.id) {
         mutableStateOf<List<Conversation>>(emptyList())
@@ -55,6 +58,70 @@ fun MessagesScreen(navController: NavController) {
 
     var loadError by remember(profile?.id) {
         mutableStateOf<String?>(null)
+    }
+
+
+
+
+    DisposableEffect(profileRepo, campsiteRepo) {
+        onDispose {
+            profileRepo.close()
+            campsiteRepo.close()
+        }
+    }
+    // Create missing conversations for active and past reservations
+    DisposableEffect(profile?.id, UserSession.viewMode, reservationRepo, conversationRepo) {
+        val userId = profile?.id
+
+        val listener = if (!userId.isNullOrBlank()) {
+            when (UserSession.viewMode) {
+                ViewMode.ENTRANT -> {
+                    reservationRepo.listenForEntrantReservations(
+                        entrantId = userId,
+                        onUpdate = { reservations ->
+                            reservations.filter {
+                                it.status == ReservationStatus.Active ||
+                                        it.status == ReservationStatus.Past
+                            }.forEach { reservation ->
+                                conversationRepo.createConversationsForReservation(
+                                    reservation
+                                )
+                            }
+                        },
+                        onError = { error ->
+                            Log.e("MessagesScreen", "Failed to load reservations", error)
+                        }
+                    )
+                }
+
+                ViewMode.CAMP_OWNER -> {
+                    reservationRepo.listenForOwnerReservations(
+                        campOwnerId = userId,
+                        onUpdate = { reservations ->
+                            reservations.filter {
+                                it.status == ReservationStatus.Active ||
+                                        it.status == ReservationStatus.Past
+                            }.forEach { reservation ->
+                                conversationRepo.createConversationsForReservation(
+                                    reservation
+                                )
+                            }
+                        },
+                        onError = { error ->
+                            Log.e("MessagesScreen", "Failed to load reservations", error)
+                        }
+                    )
+                }
+
+                else -> null
+            }
+        } else {
+            null
+        }
+
+        onDispose {
+            listener?.remove()
+        }
     }
 
     // Listen for conversations belonging to the signed-in user
@@ -98,7 +165,7 @@ fun MessagesScreen(navController: NavController) {
         mutableStateOf<List<MessageSummary>>(emptyList())
     }
 
-    DisposableEffect(conversations, profile, profileRepo, campsiteRepo) {
+    DisposableEffect(conversations, profile?.id, profileRepo, campsiteRepo) {
 
         var disposed = false
         val summaries = MutableList<MessageSummary?>(conversations.size) { null }
@@ -180,10 +247,13 @@ fun MessagesScreen(navController: NavController) {
                     )
                 }
 
-                messageSummaries.isEmpty() -> {
+                conversations.isEmpty() -> {
                     Text("No conversations yet.")
                 }
 
+                messageSummaries.isEmpty() -> {
+                    CircularProgressIndicator()
+                }
                 else -> {
                     messageSummaries.forEach { summary ->
 
