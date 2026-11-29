@@ -76,7 +76,7 @@ fun CampsiteDetailsScreen(
         onDispose { registration.remove() }
     }
 
-    // Keep active, undrawn lotteries visible so entrants can see when registration is closed.
+    // Show only lotteries that entrants can join at this moment.
     var now by remember {
         mutableStateOf(LotteryClock.now())
     }
@@ -89,11 +89,8 @@ fun CampsiteDetailsScreen(
     }
 
     val activeLotteries = campsiteLotteries
-        .filter { lottery ->
-            lottery.status == com.example.coders.CampOwnerLotteryStatus.Active &&
-                !lottery.drawCompleted
-        }
-        .sortedWith(compareBy<Lottery> { it.registrationStartDate }.thenBy { it.id })
+        .filter { lottery -> now != null && lottery.isRegistrationOpen(now) }
+        .sortedWith(compareBy<Lottery> { it.registrationEndDate }.thenBy { it.id })
     val entrantId = signedInProfile?.id.orEmpty()
     val canJoinLotteries =
         UserSession.viewMode == ViewMode.ENTRANT &&
@@ -212,7 +209,6 @@ fun CampsiteDetailsScreen(
                 val hasJoined =
                     lottery.id in joinedLotteryIds || entrantId in lottery.waitlistEntrantIds
                 val isJoiningThisLottery = joiningLotteryId == lottery.id
-                val registrationOpen = now != null && lottery.isRegistrationOpen(now)
                 val joinBlockedReason = lottery.waitlistJoinError(entrantId, now)
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -232,8 +228,7 @@ fun CampsiteDetailsScreen(
                             }
                         }
                     },
-                    enabled = registrationOpen && joiningLotteryId == null &&
-                        !hasJoined && joinBlockedReason == null,
+                    enabled = joiningLotteryId == null && !hasJoined && joinBlockedReason == null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("joinWaitlistButton_${lottery.id}")
@@ -247,20 +242,12 @@ fun CampsiteDetailsScreen(
                     )
                 }
 
-                if (registrationOpen) {
-                    Text(
-                        text = "Registration: ${lottery.registrationStartDate} " +
-                            "${lottery.registrationStartTime} to " +
-                            "${lottery.registrationEndDate} ${lottery.registrationEndTime}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                } else {
-                    Text(
-                        text = "Registration isn't active.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+                Text(
+                    text = "Registration: ${lottery.registrationStartDate} " +
+                        "${lottery.registrationStartTime} to " +
+                        "${lottery.registrationEndDate} ${lottery.registrationEndTime}",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 

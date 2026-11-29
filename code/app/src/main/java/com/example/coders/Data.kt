@@ -51,6 +51,8 @@ data class Profile(
     val conversations: MutableList<Conversation> = mutableListOf(),
     val notificationLogs: List<Notification> = emptyList(),
     val messageLogs: List<Message> = emptyList(),
+    /** Whether the user wants to receive notifications in the app inbox. */
+    val receiveNotifications: Boolean = true,
     val id: String = UUID.randomUUID().toString(),
     val type: String = "User"
 ) {
@@ -3154,6 +3156,7 @@ class ReservationRepo {
         entrantId: String,
         rulesAccepted: Boolean,
         acknowledgedAt: LocalDateTime = LocalDateTime.now(),
+        campsiteName: String = reservation.campsite.name,
         onComplete: (Exception?) -> Unit = {}
     ) {
         reservation.confirmationError(entrantId, rulesAccepted)?.let { message ->
@@ -3171,6 +3174,22 @@ class ReservationRepo {
                 "rulesAcknowledgedAt" to confirmed.rulesAcknowledgedAt
             )
         )
+        val displayCampsiteName = campsiteName.ifBlank { "the campsite" }
+        val reservationDates = reservation.dates.ifBlank {
+            "${reservation.startDate} to ${reservation.endDate}"
+        }
+        val notification = Notification(
+            title = "Reservation Confirmed",
+            content = "Your reservation at $displayCampsiteName for $reservationDates is confirmed. " +
+                "Reservation ID: ${reservation.id}",
+            date = LocalDate.now(LOTTERY_TIME_ZONE).toString(),
+            id = UUID.nameUUIDFromBytes(
+                "reservation-confirmed:${reservation.id}:$entrantId".toByteArray()
+            ).toString(),
+            recipientId = entrantId,
+            senderId = reservation.campOwnerId
+        )
+        batch.set(db.collection("notification").document(notification.id), notification)
         batch.commit()
             .addOnSuccessListener { onComplete(null) }
             .addOnFailureListener { error -> onComplete(error) }
