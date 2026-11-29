@@ -1016,6 +1016,83 @@ class ProfileRepo : AutoCloseable {
         // confirming a reservation", 2026-11-28.
         put("rulesAcknowledged", reservation.rulesAcknowledged)
         put("rulesAcknowledgedAt", reservation.rulesAcknowledgedAt)
+
+        put("lotteryId", reservation.lotteryId)
+        put("startDate", reservation.startDate)
+        put("endDate", reservation.endDate)
+    }
+
+    /**
+     * Saves a lottery winners chosen [campsite] and dates as a [ReservationStatus.Pending]
+     * reservation in both the reservation collection and the winner's profile. The entrant then
+     * acknowledges the rules and confirms it from My Bookings.
+     * @param lotteryId The lottery the entrant won.
+     * @param entrantId The winner's profile document ID.
+     * @param campsite The chosen campsite from the lottery.
+     * @param checkIn The first night.
+     * @param checkOut The checkout day.
+     * @param onComplete Called with `null` on success or the error on failure.
+     */
+    fun bookLotteryCampsite(
+        lotteryId: String,
+        entrantId: String,
+        campsite: Campsite,
+        checkIn: LocalDate,
+        checkOut: LocalDate,
+        onComplete: (Exception?) -> Unit = {}
+    ) {
+        val lotteryDocument = db.collection("lottery").document(lotteryId)
+        val winnerDocument = profileRef.document(entrantId)
+        val bookingDocument = reservationRef.document(
+            lotteryBookingReservationId(lotteryId, entrantId)
+        )
+
+        reservationRef.whereEqualTo("campsiteId", campsite.id).get()
+            .addOnSuccessListener { snapshot ->
+                val campsiteReservations = snapshot.documents.mapNotNull { document ->
+                    document.toObject(Reservation::class.java)?.copy(id = document.id)
+                }
+
+                db.runTransaction { transaction ->
+                    val lottery = transaction.get(lotteryDocument)
+                        .toObject(Lottery::class.java)
+                        ?.copy(id = lotteryId)
+                        ?: throw IllegalArgumentException("Lottery not found.")
+                    val winner = profileFromDocument(transaction.get(winnerDocument))
+                        ?: throw IllegalArgumentException("Your profile was not found.")
+                    val existingSnapshot = transaction.get(bookingDocument)
+                    val existing = if (existingSnapshot.exists()) {
+                        existingSnapshot.toObject(Reservation::class.java)
+                            ?.copy(id = existingSnapshot.id)
+                    } else {
+                        null
+                    }
+                    val now = LotteryClock.now() ?: throw IllegalStateException(
+                        "Unable to verify current time. Connect and try again."
+                    )
+
+                    lottery.bookingSelectionError(
+                        entrantId = entrantId,
+                        campsiteId = campsite.id,
+                        checkIn = checkIn,
+                        checkOut = checkOut,
+                        reservations = campsiteReservations,
+                        existing = existing,
+                        now = now
+                    )?.let { message -> throw IllegalStateException(message) }
+
+                    val booking = lottery.winnerBooking(entrantId, campsite, checkIn, checkOut)
+                    transaction.set(bookingDocument, reservationStorageRecord(booking))
+                    transaction.update(
+                        winnerDocument,
+                        "reservations",
+                        (winner.reservations.filterNot { it.id == booking.id } + booking)
+                            .map(::reservationStorageRecord)
+                    )
+                }.addOnSuccessListener { onComplete(null) }
+                    .addOnFailureListener { error -> onComplete(error) }
+            }
+            .addOnFailureListener { error -> onComplete(error) }
     }
 
 

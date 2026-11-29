@@ -100,6 +100,15 @@ class LotteryAvailableDatesTest {
         assertEquals(CampsiteDateStatus.Available, statusOn("2027-01-09", booked))
     }
 
+
+    @Test
+    fun anotherEntrantsPendingReservation_alsoBooksItsNights() {
+        val pending = listOf(reservation("2027-01-07", "2027-01-09", ReservationStatus.Pending))
+
+        assertEquals(CampsiteDateStatus.Booked, statusOn("2027-01-07", pending))
+        assertEquals(CampsiteDateStatus.Available, statusOn("2027-01-09", pending))
+    }
+
     @Test
     fun cancelledRejectedAndOtherCampsiteReservations_doNotBlockDates() {
         val ignored = listOf(

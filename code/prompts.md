@@ -44,3 +44,9 @@ Anthropic, Claude Code, "Implement US 01.04.01: show lottery winners the availab
 campsite they won", 2026-11-28, was used to assist with the available-date rules for a lottery's
 availability window and reservations, the winner-only available dates calendar, its entry points
 from Waitlists and My Bookings, and related unit and instrumented tests.
+
+Anthropic, Claude Code, "Implement US 01.04.02: let a multi-campsite lottery winner choose a
+campsite and dates", 2026-11-28, was used to assist with the shared booking-selection rule and
+booking period check, the date-range selection model, saving a winner's pending lottery booking,
+the campsite list, date selection, and Confirm controls on the available dates screen, and related
+unit and instrumented tests.

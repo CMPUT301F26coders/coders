@@ -395,7 +395,8 @@ fun EntrantReservationsScreen(navController: NavController) {
                                 },
                                 modifier = Modifier.align(androidx.compose.ui.Alignment.End)
                             ) {
-                                Text("View Available Dates")
+
+                                Text("Change Campsite or Dates")
                             }
                         }
 
