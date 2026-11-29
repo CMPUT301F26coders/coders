@@ -92,10 +92,11 @@ fun MultiOwnerLotteryScreen(
 
     // Filters campsite owners based on the entered name.
     val filteredOwners = owners.filter { owner ->
-        owner.name.contains(
-            ownerSearch.trim(),
-            ignoreCase = true
-        )
+        ownerSearch.isNotBlank() &&
+                owner.name.contains(
+                    ownerSearch.trim(),
+                    ignoreCase = true
+                )
     }
 
     LaunchedEffect(currentOwnerId) {
@@ -829,6 +830,9 @@ fun MultiOwnerLotteryScreen(
             ownersLoading -> Text("Loading campsite owners...")
             ownersError -> Text("Could not load campsite owners.")
             owners.isEmpty() -> Text("No campsite owners found.")
+
+            // Hide owners until the user starts typing.
+            ownerSearch.isBlank() -> {}
 
             // NEW: Owner search
             filteredOwners.isEmpty() ->
