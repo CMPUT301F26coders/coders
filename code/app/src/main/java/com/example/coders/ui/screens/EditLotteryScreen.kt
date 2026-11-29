@@ -2,6 +2,7 @@
 package com.example.coders.ui.screens
 
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,12 +24,18 @@ import com.example.coders.AuthManager
 import com.example.coders.CampsiteRepo
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
+import com.example.coders.LotteryClock
+import com.example.coders.LOTTERY_TIME_ZONE_ID
+import com.example.coders.LOTTERY_TIME_ZONE
 import com.example.coders.ProfileRepo
 
 import java.util.Calendar
 import java.util.Locale
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.util.TimeZone
+import kotlinx.coroutines.delay
 
 /**
  * Displays the edit lottery screen for a campsite owner.
@@ -70,14 +77,20 @@ fun EditLotteryScreen(
     // Campsite Period.
     var availabilityStartDate by remember { mutableStateOf("") }
     var availabilityEndDate by remember { mutableStateOf("") }
+    var availabilityStartTime by remember { mutableStateOf("") }
+    var availabilityEndTime by remember { mutableStateOf("") }
 
     // Registration Period.
     var registrationStartDate by remember { mutableStateOf("") }
     var registrationEndDate by remember { mutableStateOf("") }
+    var registrationStartTime by remember { mutableStateOf("") }
+    var registrationEndTime by remember { mutableStateOf("") }
 
     // Booking Period.
     var bookingStartDate by remember { mutableStateOf("") }
     var bookingEndDate by remember { mutableStateOf("") }
+    var bookingStartTime by remember { mutableStateOf("") }
+    var bookingEndTime by remember { mutableStateOf("") }
 
     // Number of Winners.
     var winnerText by remember { mutableStateOf("") }
@@ -131,14 +144,20 @@ fun EditLotteryScreen(
                             // Load Campsite Period.
                             availabilityStartDate = result.availabilityStartDate
                             availabilityEndDate = result.availabilityEndDate
+                            availabilityStartTime = result.availabilityStartTime
+                            availabilityEndTime = result.availabilityEndTime
 
                             // Load Registration Period.
                             registrationStartDate = result.registrationStartDate
                             registrationEndDate = result.registrationEndDate
+                            registrationStartTime = result.registrationStartTime
+                            registrationEndTime = result.registrationEndTime
 
                             // Load Booking Period.
                             bookingStartDate = result.bookingStartDate
                             bookingEndDate = result.bookingEndDate
+                            bookingStartTime = result.bookingStartTime
+                            bookingEndTime = result.bookingEndTime
 
                             // Load winners.
                             winnerText = result.winnerCount.toString()
@@ -182,7 +201,9 @@ fun EditLotteryScreen(
     ) {
 
 
-        val calendar = Calendar.getInstance()
+        val calendar = Calendar.getInstance(
+            TimeZone.getTimeZone("GMT${LOTTERY_TIME_ZONE.id}")
+        )
 
         if (date.isNotEmpty()) {
 
@@ -221,24 +242,42 @@ fun EditLotteryScreen(
         ).show()
     }
 
+    fun openTimePicker(time: String, onPick: (String) -> Unit) {
+        val parsedTime = runCatching { LocalTime.parse(time) }.getOrNull()
+        val calendar = Calendar.getInstance()
+        TimePickerDialog(
+            context,
+            { _, hour, minute -> onPick(String.format(Locale.US, "%02d:%02d", hour, minute)) },
+            parsedTime?.hour ?: calendar.get(Calendar.HOUR_OF_DAY),
+            parsedTime?.minute ?: calendar.get(Calendar.MINUTE),
+            true
+        ).show()
+    }
+
     val currentLottery = lottery
 
-    val today = SimpleDateFormat(
-        "yyyy-MM-dd",
-        Locale.US
-    ).format(Date())
+    var now by remember { mutableStateOf(LotteryClock.now()) }
 
-    // Check the ORIGINAL registration end date.
-    val registrationEnded = if (currentLottery == null) {
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = LotteryClock.now()
+        }
+    }
 
+    // Match the repository's deadline check, including the registration end time.
+    val synchronizedNow = now
+    val registrationEnded = if (currentLottery == null || synchronizedNow == null) {
         false
-
-
-
     } else {
-
-        currentLottery.registrationEndDate.isEmpty() ||
-                today >= currentLottery.registrationEndDate
+        val closingDateTime = runCatching {
+            LocalDateTime.of(
+                LocalDate.parse(currentLottery.registrationEndDate),
+                if (currentLottery.registrationEndTime.isBlank()) LocalTime.MIDNIGHT
+                else LocalTime.parse(currentLottery.registrationEndTime)
+            )
+        }.getOrNull()
+        closingDateTime == null || !synchronizedNow.isBefore(closingDateTime)
     }
 
     /**
@@ -322,7 +361,14 @@ fun EditLotteryScreen(
 
                     Spacer(modifier = Modifier.height(25.dp))
 
-                    if (registrationEnded) {
+                    if (synchronizedNow == null) {
+
+                        Text(
+                            text = "Unable to verify Edmonton time. Connect to the internet to edit this lottery.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+
+                    } else if (registrationEnded) {
 
                         Text(
                             text = "Registration has already ended. " +
@@ -350,6 +396,10 @@ fun EditLotteryScreen(
                             }
                         )
 
+                        EditLotteryTimeButton(availabilityStartTime) {
+                            openTimePicker(availabilityStartTime) { availabilityStartTime = it }
+                        }
+
                         Spacer(modifier = Modifier.height(15.dp))
 
                         Text("To", fontSize = 18.sp)
@@ -364,6 +414,10 @@ fun EditLotteryScreen(
                                 }
                             }
                         )
+
+                        EditLotteryTimeButton(availabilityEndTime) {
+                            openTimePicker(availabilityEndTime) { availabilityEndTime = it }
+                        }
 
                         Spacer(modifier = Modifier.height(25.dp))
 
@@ -385,6 +439,10 @@ fun EditLotteryScreen(
                             }
                         )
 
+                        EditLotteryTimeButton(registrationStartTime) {
+                            openTimePicker(registrationStartTime) { registrationStartTime = it }
+                        }
+
                         Spacer(modifier = Modifier.height(15.dp))
 
                         Text("To", fontSize = 18.sp)
@@ -399,6 +457,10 @@ fun EditLotteryScreen(
                                 }
                             }
                         )
+
+                        EditLotteryTimeButton(registrationEndTime) {
+                            openTimePicker(registrationEndTime) { registrationEndTime = it }
+                        }
 
                         Spacer(modifier = Modifier.height(25.dp))
 
@@ -420,6 +482,10 @@ fun EditLotteryScreen(
                             }
                         )
 
+                        EditLotteryTimeButton(bookingStartTime) {
+                            openTimePicker(bookingStartTime) { bookingStartTime = it }
+                        }
+
                         Spacer(modifier = Modifier.height(15.dp))
 
                         Text("To", fontSize = 18.sp)
@@ -434,6 +500,10 @@ fun EditLotteryScreen(
                                 }
                             }
                         )
+
+                        EditLotteryTimeButton(bookingEndTime) {
+                            openTimePicker(bookingEndTime) { bookingEndTime = it }
+                        }
 
                         Spacer(modifier = Modifier.height(25.dp))
 
@@ -476,31 +546,65 @@ fun EditLotteryScreen(
                                 onClick = {
 
                                     val winners = winnerText.toIntOrNull()
+                                    val availabilityStart = runCatching {
+                                        LocalDateTime.of(LocalDate.parse(availabilityStartDate), LocalTime.parse(availabilityStartTime))
+                                    }.getOrNull()
+                                    val availabilityEnd = runCatching {
+                                        LocalDateTime.of(LocalDate.parse(availabilityEndDate), LocalTime.parse(availabilityEndTime))
+                                    }.getOrNull()
+                                    val registrationStart = runCatching {
+                                        LocalDateTime.of(LocalDate.parse(registrationStartDate), LocalTime.parse(registrationStartTime))
+                                    }.getOrNull()
+                                    val registrationEnd = runCatching {
+                                        LocalDateTime.of(LocalDate.parse(registrationEndDate), LocalTime.parse(registrationEndTime))
+                                    }.getOrNull()
+                                    val bookingStart = runCatching {
+                                        LocalDateTime.of(LocalDate.parse(bookingStartDate), LocalTime.parse(bookingStartTime))
+                                    }.getOrNull()
+                                    val bookingEnd = runCatching {
+                                        LocalDateTime.of(LocalDate.parse(bookingEndDate), LocalTime.parse(bookingEndTime))
+                                    }.getOrNull()
 
                                     // Validate the entered information.
                                     if (
                                         availabilityStartDate.isEmpty() ||
-                                        availabilityEndDate.isEmpty()
+                                        availabilityEndDate.isEmpty() ||
+                                        availabilityStartTime.isEmpty() ||
+                                        availabilityEndTime.isEmpty() ||
+                                        registrationStartDate.isEmpty() ||
+                                        registrationEndDate.isEmpty() ||
+                                        registrationStartTime.isEmpty() ||
+                                        registrationEndTime.isEmpty() ||
+                                        bookingStartDate.isEmpty() ||
+                                        bookingEndDate.isEmpty() ||
+                                        bookingStartTime.isEmpty() ||
+                                        bookingEndTime.isEmpty()
                                     ) {
 
-                                        errorMessage = "Please select campsite dates."
+                                        errorMessage = "Please select all dates and times."
 
-                                    } else if (availabilityStartDate >= availabilityEndDate) {
+                                    } else if (availabilityStart == null || availabilityEnd == null ||
+                                        registrationStart == null || registrationEnd == null ||
+                                        bookingStart == null || bookingEnd == null) {
+
+                                        errorMessage = "Please enter valid dates and times."
+
+                                    } else if (!availabilityEnd.isAfter(availabilityStart)) {
 
                                         errorMessage =
                                             "Campsite end must be after start."
 
-                                    } else if (registrationStartDate >= registrationEndDate) {
+                                    } else if (!registrationEnd.isAfter(registrationStart)) {
 
                                         errorMessage =
                                             "Registration end must be after start."
 
-                                    } else if (bookingStartDate >= bookingEndDate) {
+                                    } else if (!bookingEnd.isAfter(bookingStart)) {
 
                                         errorMessage =
                                             "Booking end must be after start."
 
-                                    } else if (bookingStartDate <= registrationEndDate) {
+                                    } else if (!bookingStart.isAfter(registrationEnd)) {
 
                                         errorMessage =
                                             "Booking must start after registration ends."
@@ -520,10 +624,17 @@ fun EditLotteryScreen(
                                         val updatedLottery = currentLottery.copy(
                                             availabilityStartDate = availabilityStartDate,
                                             availabilityEndDate = availabilityEndDate,
+                                            availabilityStartTime = availabilityStartTime,
+                                            availabilityEndTime = availabilityEndTime,
                                             registrationStartDate = registrationStartDate,
                                             registrationEndDate = registrationEndDate,
+                                            registrationStartTime = registrationStartTime,
+                                            registrationEndTime = registrationEndTime,
                                             bookingStartDate = bookingStartDate,
                                             bookingEndDate = bookingEndDate,
+                                            bookingStartTime = bookingStartTime,
+                                            bookingEndTime = bookingEndTime,
+                                            timeZoneId = LOTTERY_TIME_ZONE_ID,
                                             winnerCount = winners
                                         )
 
@@ -576,6 +687,16 @@ fun EditLotteryScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EditLotteryTimeButton(
+    time: String,
+    onClick: () -> Unit
+) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(if (time.isBlank()) "Select time" else "Time: $time")
     }
 }
 

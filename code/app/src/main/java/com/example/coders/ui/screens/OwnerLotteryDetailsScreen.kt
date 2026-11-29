@@ -18,7 +18,13 @@ import com.example.coders.Campsite
 import com.example.coders.CampsiteRepo
 import com.example.coders.Lottery
 import com.example.coders.LotteryRepo
+import com.example.coders.LOTTERY_TIME_ZONE_LABEL
 import com.example.coders.ProfileRepo
+
+private fun formatLotteryDateTime(date: String, time: String): String {
+    val formattedDate = date.ifBlank { "Not set" }
+    return if (time.isBlank()) formattedDate else "$formattedDate at $time"
+}
 
 /**
  * Displays the details of a lottery created by the signed-in campsite owner.
@@ -282,6 +288,11 @@ fun OwnerLotteryDetailsScreen(
 
                         Text(campsiteLocations)
 
+                        Text(
+                            text = "Times shown in $LOTTERY_TIME_ZONE_LABEL",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
                         Spacer(modifier = Modifier.height(25.dp))
 
                         // Campsite Period.
@@ -294,17 +305,17 @@ fun OwnerLotteryDetailsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "From: " +
-                                    currentLottery.availabilityStartDate.ifEmpty {
-                                        "Not set"
-                                    }
+                            text = "From: " + formatLotteryDateTime(
+                                currentLottery.availabilityStartDate,
+                                currentLottery.availabilityStartTime
+                            )
                         )
 
                         Text(
-                            text = "To: " +
-                                    currentLottery.availabilityEndDate.ifEmpty {
-                                        "Not set"
-                                    }
+                            text = "To: " + formatLotteryDateTime(
+                                currentLottery.availabilityEndDate,
+                                currentLottery.availabilityEndTime
+                            )
                         )
 
                         Spacer(modifier = Modifier.height(25.dp))
@@ -319,11 +330,11 @@ fun OwnerLotteryDetailsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "From: ${currentLottery.registrationStartDate}"
+                            text = "From: ${formatLotteryDateTime(currentLottery.registrationStartDate, currentLottery.registrationStartTime)}"
                         )
 
                         Text(
-                            text = "To: ${currentLottery.registrationEndDate}"
+                            text = "To: ${formatLotteryDateTime(currentLottery.registrationEndDate, currentLottery.registrationEndTime)}"
                         )
 
                         Spacer(modifier = Modifier.height(25.dp))
@@ -338,11 +349,11 @@ fun OwnerLotteryDetailsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "From: ${currentLottery.bookingStartDate}"
+                            text = "From: ${formatLotteryDateTime(currentLottery.bookingStartDate, currentLottery.bookingStartTime)}"
                         )
 
                         Text(
-                            text = "To: ${currentLottery.bookingEndDate}"
+                            text = "To: ${formatLotteryDateTime(currentLottery.bookingEndDate, currentLottery.bookingEndTime)}"
                         )
 
                         Spacer(modifier = Modifier.height(25.dp))

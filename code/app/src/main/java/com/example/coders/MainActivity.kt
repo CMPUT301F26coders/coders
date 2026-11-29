@@ -54,6 +54,7 @@ import com.example.coders.ui.screens.EntrantSearchScreen
 import com.example.coders.ui.screens.CampsiteDetailsScreen
 import com.example.coders.ui.theme.CodersTheme
 import com.example.coders.LotteryRepo
+import com.example.coders.LotteryClock
 import com.example.coders.ui.screens.CreateCampsiteScreen
 import com.example.coders.ui.screens.EditCampsiteScreen
 import com.example.coders.ui.screens.EntrantPastReservationsScreen
@@ -62,6 +63,7 @@ import com.example.coders.ui.screens.CampsiteRatingsScreen
 import com.example.coders.ui.screens.CampsiteReviewsScreen
 import com.example.coders.ui.screens.ReservationMapScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.coders.ui.screens.ReviewCampsiteScreen
 import com.example.coders.ui.screens.CampsiteMemoriesMapScreen
@@ -116,6 +118,13 @@ class MainActivity : ComponentActivity() {
                 val profileRepo = remember { ProfileRepo() }
                 val lotteryRepo = remember { LotteryRepo() }
                 val mainScope = rememberCoroutineScope()
+
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        LotteryClock.synchronize()
+                        delay(60_000)
+                    }
+                }
 
                 NavHost(
                     navController = navController,
