@@ -2547,6 +2547,78 @@ class ConversationRepo {
         }
     }
 
+        /**
+     * Removes an invited owner from a lottery without deleting it.
+     *
+     * @param lotteryId ID of the lottery.
+     * @param ownerId ID of the owner leaving.
+     * @param onComplete Called when the operation succeeds or fails.
+     */
+    fun leaveOwnerLottery(
+        lotteryId: String,
+        ownerId: String,
+        onComplete: (Exception?) -> Unit = {}
+    ) {
+        val lotteryDocument = lotteryRef.document(lotteryId)
+
+        db.runTransaction { transaction ->
+
+            val snapshot = transaction.get(lotteryDocument)
+
+            val lottery = snapshot.toObject(Lottery::class.java)
+                ?: throw IllegalArgumentException("Lottery not found.")
+
+            if (ownerId.isBlank()) {
+                throw IllegalStateException("Please sign in.")
+            }
+
+            if (lottery.campOwnerId == ownerId) {
+                throw IllegalStateException("You cannot leave your own lottery.")
+            }
+
+            if (lottery.drawCompleted ||
+                lottery.status != CampOwnerLotteryStatus.Active
+            ) {
+                throw IllegalStateException("This lottery is no longer active.")
+            }
+
+            if (ownerId !in lottery.invitedOwnerIds &&
+                ownerId !in lottery.participatingOwnerIds
+            ) {
+                throw IllegalStateException("You are not part of this lottery.")
+            }
+
+            val remainingCampsites = lottery.campsiteIds.filter { campsiteId ->
+
+                val campsite = transaction.get(
+                    db.collection("campsites").document(campsiteId)
+                )
+
+                campsite.getString("campOwnerId") != ownerId
+            }
+
+            transaction.update(
+                lotteryDocument,
+                mapOf(
+                    "campsiteIds" to remainingCampsites,
+                    "invitedOwnerIds" to lottery.invitedOwnerIds.filter {
+                        it != ownerId
+                    },
+                    "participatingOwnerIds" to lottery.participatingOwnerIds.filter {
+                        it != ownerId
+                    }
+                )
+            )
+
+            true
+
+        }.addOnSuccessListener {
+            onComplete(null)
+        }.addOnFailureListener { error ->
+            onComplete(error)
+        }
+    }
+
 
         /**
          * Updates a lottery only before registration closes.
