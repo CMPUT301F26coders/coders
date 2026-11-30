@@ -5,8 +5,6 @@
  * to the Firestore database using CampsiteRepo
  *
  * Outstanding Issues:
- * - "Upload Images" button is a visual placeholder, Firebase integration is missing.
- * - Tag addition functionality ("+") is just a placeholder
  * - No logic to manage the campsites QR code if details change
  */
 
@@ -31,7 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.coders.Campsite
 import com.example.coders.CampsiteRepo
-
+import com.example.coders.parseMapCoordinates
 
 //very similar functionality to CreateCampsiteScreen.kt
 //This function was assisted by Google, Gemini,
@@ -60,25 +58,7 @@ fun EditCampsiteScreen(
     var occupancy by remember { mutableStateOf(campsite.capacity.toString()) }
     var rules by remember { mutableStateOf("") }
     val initialCoordinates = remember(campsite.mapLocation) {
-        val parts = campsite.mapLocation.split(",")
-
-        if (parts.size == 2) {
-            val latitude = parts[0].trim().toDoubleOrNull()
-            val longitude = parts[1].trim().toDoubleOrNull()
-
-            if (
-                latitude != null &&
-                longitude != null &&
-                latitude in -90.0..90.0 &&
-                longitude in -180.0..180.0
-            ) {
-                latitude to longitude
-            } else {
-                null
-            }
-        } else {
-            null
-        }
+        parseMapCoordinates(campsite.mapLocation)
     }
 
     var selectedLatitude by remember(campsite.id, campsite.mapLocation) {

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.coders.Campsite
 import com.example.coders.CampsiteRepo
+import com.example.coders.parseMapCoordinates
 
 /**
  * Displays the map for one campsite selected from a reservation card.
@@ -186,19 +187,4 @@ fun ReservationMapScreen(
             }
         }
     }
-}
-
-/** Parses a campsite mapLocation stored as "latitude,longitude". */
-private fun parseMapCoordinates(mapLocation: String): Pair<Double, Double>? {
-    val parts = mapLocation.split(",")
-    if (parts.size != 2) return null
-
-    val latitude = parts[0].trim().toDoubleOrNull() ?: return null
-    val longitude = parts[1].trim().toDoubleOrNull() ?: return null
-
-    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
-        return null
-    }
-
-    return latitude to longitude
 }
