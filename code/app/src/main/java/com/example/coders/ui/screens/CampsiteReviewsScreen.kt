@@ -23,6 +23,14 @@ import com.example.coders.CampsiteRepo
 import com.example.coders.UserRole
 import com.example.coders.SignedInProfile
 
+/**
+ * Displays an individual campsite review.
+ *
+ * Shows the entrant's name and written review.
+ *
+ * @param review The reservation review to display.
+ * @param name The name of the entrant who submitted the review.
+ */
 @Composable
 fun ReviewRow(review: ReservationReview, name: String) {
     Column(
@@ -40,6 +48,16 @@ fun ReviewRow(review: ReservationReview, name: String) {
     }
 }
 
+/**
+ * Displays all reviews for a selected campsite.
+ *
+ * Retrieves the campsite name, reviews, and reviewer names from Firebase.
+ * Displays loading, error, and empty states when necessary.
+ * Allows administrators to delete reviews and record the deletion reason.
+ *
+ * @param navController Used to navigate back to the previous screen.
+ * @param campsiteId The ID of the campsite whose reviews are displayed.
+ */
 @Composable
 fun CampsiteReviewsScreen(
     navController: NavController,
