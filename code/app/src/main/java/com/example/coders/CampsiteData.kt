@@ -1,3 +1,10 @@
+/**
+ * Defines the Campsite model and CampsiteRepo, which stores campsites in Firestore and
+ * provides search and owner-scoped live queries.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import androidx.compose.runtime.mutableStateListOf

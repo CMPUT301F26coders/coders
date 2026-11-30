@@ -1,3 +1,9 @@
+/**
+ * Shows the map location of one campsite selected from a reservation.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.layout.*

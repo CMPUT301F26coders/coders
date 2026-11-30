@@ -1,3 +1,9 @@
+/**
+ * Reusable MapLibre map used to pick or display campsite locations and reservation markers.
+ *
+ * Outstanding issues: The map depends on the remote OpenFreeMap style service being available.
+ */
+
 package com.example.coders.ui.screens
 
 import android.content.Context

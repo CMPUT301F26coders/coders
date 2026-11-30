@@ -1,3 +1,9 @@
+/**
+ * Lets a campsite owner create a lottery across several campsites and invite other owners.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import android.app.DatePickerDialog

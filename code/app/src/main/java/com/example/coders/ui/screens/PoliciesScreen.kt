@@ -1,3 +1,8 @@
+/**
+ * Static screen that displays the app's policies and guidelines.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

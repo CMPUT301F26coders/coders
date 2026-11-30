@@ -1,3 +1,9 @@
+/**
+ * Shared Firestore query extension that decodes live listener snapshots into model objects.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import com.google.firebase.firestore.DocumentSnapshot

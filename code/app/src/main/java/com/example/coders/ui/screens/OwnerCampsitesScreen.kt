@@ -1,3 +1,9 @@
+/**
+ * Lists the signed-in owner's campsites and lets them manage each listing image.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult

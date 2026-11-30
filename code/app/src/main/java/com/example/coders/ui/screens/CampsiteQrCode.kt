@@ -1,3 +1,9 @@
+/**
+ * Builds campsite QR deep links and renders them as scannable QR code images.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 

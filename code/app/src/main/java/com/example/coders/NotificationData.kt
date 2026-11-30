@@ -1,3 +1,9 @@
+/**
+ * Defines the Notification model and NotificationRepo, which stores notifications in Firestore.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import androidx.compose.runtime.mutableStateListOf

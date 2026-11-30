@@ -1,3 +1,8 @@
+/**
+ * Shows a lottery's waitlist to its owner and lets them request the winner draw.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

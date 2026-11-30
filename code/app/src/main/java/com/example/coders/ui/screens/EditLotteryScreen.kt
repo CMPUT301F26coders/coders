@@ -1,3 +1,8 @@
+/**
+ * Lets a campsite owner edit an existing lottery's campsites, periods, and winner count.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

@@ -1,3 +1,9 @@
+/**
+ * Shows a campsite's full details and lets entrants join its open lottery waitlists.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import android.net.Uri

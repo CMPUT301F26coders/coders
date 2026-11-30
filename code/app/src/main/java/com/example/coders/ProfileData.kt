@@ -1,3 +1,9 @@
+/**
+ * Defines the Profile model and ProfileRepo, which stores user profiles in Firestore.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import androidx.compose.runtime.mutableStateListOf

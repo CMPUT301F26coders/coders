@@ -1,3 +1,9 @@
+/**
+ * Admin-only screen that logs every notification sent within the app.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.layout.*

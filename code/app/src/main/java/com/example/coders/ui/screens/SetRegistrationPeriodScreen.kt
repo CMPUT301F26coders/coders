@@ -1,3 +1,8 @@
+/**
+ * Standalone form for setting a lottery's registration period.
+ *
+ * Outstanding issues: This screen is not wired into navigation; registration periods are set in the lottery create and edit screens.
+ */
 
 package com.example.coders.ui.screens
 

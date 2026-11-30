@@ -1,3 +1,9 @@
+/**
+ * Shows the notifications a campsite owner has sent, grouped by send.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -35,12 +41,25 @@ import com.example.coders.Notification
 import com.example.coders.NotificationRepo
 import com.example.coders.SignedInProfile
 
+/**
+ * Represents one notification send, shown as a single card.
+ *
+ * @property id Stable key for the send.
+ * @property notification A representative notification from the send.
+ * @property recipientCount Number of distinct recipients of the send.
+ */
 private data class SentNotificationGroup(
     val id: String,
     val notification: Notification,
     val recipientCount: Int
 )
 
+/**
+ * Groups per-recipient notifications into sends, newest first.
+ *
+ * @param notifications Notifications sent by the owner.
+ * @return One group per send.
+ */
 private fun groupSentNotifications(notifications: List<Notification>): List<SentNotificationGroup> =
     notifications
         .groupBy { notification ->
@@ -60,7 +79,11 @@ private fun groupSentNotifications(notifications: List<Notification>): List<Sent
         }
         .sortedByDescending { it.notification.date }
 
-/** Shows notifications authored by the signed-in campsite owner. */
+/**
+ * Shows notifications authored by the signed-in campsite owner.
+ *
+ * @param navController Used to return to the previous screen.
+ */
 @Composable
 fun OwnerSentNotificationsScreen(navController: NavController) {
     val profile by remember { SignedInProfile() }.rememberSignedInProfile()
@@ -144,6 +167,7 @@ fun OwnerSentNotificationsScreen(navController: NavController) {
     }
 }
 
+/** Displays a loading indicator while sent notifications load. */
 @Composable
 private fun LoadingSentNotifications() {
     Column(
@@ -154,6 +178,11 @@ private fun LoadingSentNotifications() {
     }
 }
 
+/**
+ * Displays one sent notification with its recipient count and date.
+ *
+ * @param group The send to display.
+ */
 @Composable
 private fun SentNotificationCard(group: SentNotificationGroup) {
     val notification = group.notification

@@ -1,3 +1,9 @@
+/**
+ * Shows a lottery invitation from another campsite owner and lets the invited owner leave it.
+ *
+ * Outstanding issues: OwnerInvitedLotteryScreen is not wired into navigation.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.clickable

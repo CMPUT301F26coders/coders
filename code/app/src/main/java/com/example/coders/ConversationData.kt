@@ -1,3 +1,10 @@
+/**
+ * Defines the Message and Conversation models and ConversationRepo, which stores chats
+ * between profiles in Firestore.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import android.util.Log
