@@ -10,15 +10,29 @@
 
 package com.example.coders.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.example.coders.Campsite
+import com.example.coders.CampsiteListingImageRepo
 import com.example.coders.CampsiteRepo
+import com.example.coders.Image as ImageRecord
+import com.example.coders.dataUrlToImageBitmap
 import com.example.coders.filterCampsites
 import com.example.coders.SignedInProfile
 import com.example.coders.Reservation
@@ -121,7 +135,9 @@ fun EntrantSearchScreen(navController: NavController) {
                 label = {
                     Text("Search Campsites...")
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("entrantSearchInput"),
                 singleLine = true
             )
 
@@ -183,14 +199,27 @@ fun EntrantSearchScreen(navController: NavController) {
                                 )
                             }
                         ) {
+                            // The following row was modified using Anthropic, Claude Code, "Show
+                            // campsite images on the entrant search screen, left of the campsite
+                            // details with the QR code on the right", 2026-11-29.
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                CampsiteSearchImage(
+                                    campsite = campsite,
+                                    size = 72.dp
+                                )
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
                                 Column(
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("campsiteSearchDetails_${campsite.id}")
                                 ) {
                                     Text(
                                         text = campsite.name,
@@ -246,4 +275,57 @@ fun EntrantSearchScreen(navController: NavController) {
         )
     }
 
+}
+
+// The following composable was added using Anthropic, Claude Code, "Show campsite images on the
+// entrant search screen, left of the campsite details with the QR code on the right", 2026-11-29.
+/**
+ * Shows a campsite's primary listing image as a read-only thumbnail on a search result card.
+ *
+ * Observes the same deterministic `images/campsite_<id>` document written by campsite
+ * registration and the owner listing upload, so new or replaced photos appear live. Falls back
+ * to a landscape placeholder when no image is stored or the data URL cannot be decoded.
+ *
+ * @param campsite The campsite whose listing image should be displayed.
+ * @param size The width and height of the square thumbnail.
+ */
+@Composable
+private fun CampsiteSearchImage(campsite: Campsite, size: Dp) {
+    val imageRepo = remember { CampsiteListingImageRepo() }
+    var image by remember(campsite.id) { mutableStateOf<ImageRecord?>(null) }
+
+    DisposableEffect(campsite.id) {
+        val listener = imageRepo.listenForCampsiteImage(
+            campsiteId = campsite.id,
+            onUpdate = { image = it },
+            onError = { image = null }
+        )
+        onDispose { listener.remove() }
+    }
+
+    val bitmap = remember(image?.url) { image?.url?.let(::dataUrlToImageBitmap) }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .testTag("campsiteSearchImage_${campsite.id}"),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap == null) {
+            Icon(
+                imageVector = Icons.Default.Landscape,
+                contentDescription = "No image for ${campsite.name}",
+                modifier = Modifier.size(28.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Image(
+                bitmap = bitmap,
+                contentDescription = "Campsite image for ${campsite.name}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+    }
 }
