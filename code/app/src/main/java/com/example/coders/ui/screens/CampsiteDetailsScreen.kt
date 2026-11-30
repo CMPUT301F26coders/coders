@@ -23,6 +23,7 @@ import com.example.coders.ViewMode
 import com.example.coders.isRegistrationOpen
 import com.example.coders.waitlistJoinError
 import kotlinx.coroutines.delay
+import com.example.coders.parseMapCoordinates
 
 /**
  * Displays detailed information about a selected campsite.
@@ -131,25 +132,7 @@ fun CampsiteDetailsScreen(
     }
 
     val coordinates = remember(campsite.mapLocation) {
-        val parts = campsite.mapLocation.split(",")
-
-        if (parts.size == 2) {
-            val latitude = parts[0].trim().toDoubleOrNull()
-            val longitude = parts[1].trim().toDoubleOrNull()
-
-            if (
-                latitude != null &&
-                longitude != null &&
-                latitude in -90.0..90.0 &&
-                longitude in -180.0..180.0
-            ) {
-                latitude to longitude
-            } else {
-                null
-            }
-        } else {
-            null
-        }
+        parseMapCoordinates(campsite.mapLocation)
     }
     // Prevent multiple back navigation requests from this screen.
     var backClicked by remember { mutableStateOf(false) }
