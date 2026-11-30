@@ -42,11 +42,19 @@ import android.util.Log
 
 
 /**
- * displays a list of past reservations for entrant
+ * Displays the past reservations of an entrant.
  *
+ * Retrieves reservations and campsite information from Firebase
+ * and displays reservations with a Past status.
  *
- * @param navController used to navigate between screens
- * @param testEntrant Entrant profile for mock data
+ * Allows entrants to rate campsites, write reviews, export
+ * reservation information as a CSV file, and view campsites on a map.
+ *
+ * Removes reservation listeners and closes the campsite repository
+ * when they are no longer needed.
+ *
+ * @param navController Used to navigate between screens.
+ * @param testEntrant Optional entrant profile used to provide mock data for testing.
  */
 @Composable
 fun EntrantPastReservationsScreen(
@@ -268,13 +276,18 @@ fun EntrantPastReservationsScreen(
 }
 
 /**
- * Displays a summary card for a past reservation.
+ * Displays a summary card for an individual past reservation.
+ *
+ * Shows the campsite name, location, and number of guests.
+ * Provides buttons to rate, review, export the reservation
+ * as a CSV file, and view the campsite on a map.
  *
  * @param reservation The past reservation to display.
- * @param campsite The campsite associated with the reservation.
+ * @param campsite The campsite associated with the reservation, or null if unavailable.
  * @param onRate Called when the rating button is pressed.
  * @param onReview Called when the review button is pressed.
  * @param onExportCsv Called when the CSV export button is pressed.
+ * @param onViewOnMap Called when the View on Map button is pressed.
  */
 @Composable
 fun PastReservationCard(
@@ -380,11 +393,17 @@ fun PastReservationCard(
 //Functions for CSVs created by Google, Gemini "How do i convert a Reservation object into a CSV format" 2026-11-05
 
 /**
- * Converts a reservation and its details into a formatted CSV string.
+ * Converts a reservation and its associated information into CSV format.
  *
- * @param campsite Campsite associated with this reservation.
- * @param rating Rating associated with this reservation.
- * @return String formatted as a standard CSV.
+ * Includes the reservation ID, campsite ID, campsite name,
+ * location, reservation dates, number of guests, status, and rating.
+ *
+ * Missing campsite information or ratings are stored as empty values.
+ *
+ * @receiver The reservation being converted into CSV format.
+ * @param campsite The campsite associated with the reservation.
+ * @param rating The rating associated with the reservation.
+ * @return A formatted CSV string containing a header and reservation record.
  */
 fun Reservation.asCsv(
     campsite: Campsite?,
@@ -411,12 +430,13 @@ fun Reservation.asCsv(
 
 //Functions for CSVs created by Google, Gemini "How do i convert a Reservation object into a CSV format" 2026-11-05
 /**
- * Safely appends a string value for CSV export
+ * Appends a string value in CSV format.
  *
- * Wraps the text in double quotes
-
+ * Wraps the value in double quotes and escapes existing
+ * double quotes to maintain valid CSV formatting.
  *
- * @param value The string to be appended
+ * @receiver The StringBuilder used to construct the CSV.
+ * @param value The string value to append.
  */
 private fun StringBuilder.appendCsvValue(value: String) {
     append('"')
