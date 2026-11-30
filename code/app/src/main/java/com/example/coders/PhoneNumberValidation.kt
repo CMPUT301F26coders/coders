@@ -5,6 +5,9 @@ object PhoneNumberValidation {
     const val INVALID_MESSAGE =
         "Enter a valid 10-digit phone number, optionally with a leading +1 country code."
 
+    /** Used to enable or disable saving a phone number in the signed-in profile editor. */
+    fun isValid(phone: String): Boolean = errorFor(phone) == null
+
     /** Returns an error message when [phone] is blank or is not a 10-digit number. */
     fun errorFor(phone: String): String? {
         if (phone.isBlank()) return "Phone is empty"
