@@ -308,7 +308,7 @@ fun OwnerLotteriesScreen(navController: NavController) {
 
                 // Displays an informational message when the
                 // current lottery list contains no lotteries.
-                lotteries.isEmpty() -> {
+                lotteries.isEmpty() && invitedLotteries.isEmpty() -> {
                     Text(
                         text = "You have no lotteries yet.",
                         fontSize = 18.sp,
@@ -398,6 +398,45 @@ fun OwnerLotteriesScreen(navController: NavController) {
                                     )
                                 }
                             }
+                        }
+
+                        /**
+                         * Displays lotteries that the current owner
+                         * has been invited to by another campsite owner.
+                         */
+                        items(invitedLotteries) { lottery ->
+
+                            // Gets the campsite names for the invited lottery.
+                            val campsiteNames = campsites.filter {
+                                it.id in lottery.campsiteIds
+                            }.joinToString(", ") {
+                                it.name
+                            }
+
+                            // Stores the name of the owner who created the lottery.
+                            var creatorName by remember(lottery.campOwnerId) {
+                                mutableStateOf("Unknown Owner")
+                            }
+
+                            // Retrieves the creator's name from Firebase.
+                            LaunchedEffect(lottery.campOwnerId) {
+                                profileRepo.getProfileById(
+                                    lottery.campOwnerId
+                                ) { profile, _ ->
+                                    creatorName = profile?.name ?: "Unknown Owner"
+                                }
+                            }
+
+                            // Displays the invitation card.
+                            InvitedLotteryCard(
+                                ownerName = creatorName,
+                                campsiteNames = campsiteNames,
+                                onClick = {
+                                    navController.navigate(
+                                        "ownerInvitedLottery/${lottery.id}"
+                                    )
+                                }
+                            )
                         }
                     }
                 }
