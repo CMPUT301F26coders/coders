@@ -1,3 +1,9 @@
+/**
+ * Defines the Reservation, rating, and review models and their Firestore repositories.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import com.google.firebase.Firebase

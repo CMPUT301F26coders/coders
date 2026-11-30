@@ -1,3 +1,9 @@
+/**
+ * Lists the reviews written for a campsite and lets admins delete them with a reason.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.layout.*

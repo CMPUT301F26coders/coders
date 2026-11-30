@@ -1,3 +1,10 @@
+/**
+ * Shared deletion components: the Deletion audit record, its repository, and the delete
+ * button and admin confirmation dialog.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.layout.fillMaxWidth

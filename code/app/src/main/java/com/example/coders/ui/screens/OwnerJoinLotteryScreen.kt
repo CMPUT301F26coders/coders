@@ -1,3 +1,9 @@
+/**
+ * Lets an invited campsite owner join another owner's lottery with their own campsites.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import android.widget.Toast

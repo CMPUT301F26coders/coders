@@ -1,3 +1,8 @@
+/**
+ * Registration screen where new users enter their name, email, phone, and account type.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

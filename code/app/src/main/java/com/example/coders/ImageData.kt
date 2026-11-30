@@ -1,3 +1,10 @@
+/**
+ * Defines the Image model and the repositories for campsite gallery, profile, and campsite
+ * listing images stored in Firestore.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import androidx.compose.runtime.mutableStateListOf

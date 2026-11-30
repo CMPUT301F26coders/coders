@@ -1,3 +1,8 @@
+/**
+ * Shows a lottery's details to its owner and links to its waitlist, booked dates, editing, and deletion.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

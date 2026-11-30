@@ -1,3 +1,9 @@
+/**
+ * Shows a map of every campsite the signed-in entrant has visited.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.layout.*

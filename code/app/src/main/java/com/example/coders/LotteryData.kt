@@ -1,3 +1,10 @@
+/**
+ * Defines the Lottery and Waitlist models, lottery status enums, waitlist eligibility rules,
+ * and LotteryRepo, which stores lotteries in Firestore.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 import com.google.firebase.Firebase

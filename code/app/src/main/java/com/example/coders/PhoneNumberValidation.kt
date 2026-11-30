@@ -1,3 +1,9 @@
+/**
+ * Validates phone numbers entered during sign-up and profile editing.
+ *
+ * Outstanding issues: Only 10-digit North American numbers are accepted.
+ */
+
 package com.example.coders
 
 /** Validates the North American phone formats accepted by the sign-up phone prompt. */

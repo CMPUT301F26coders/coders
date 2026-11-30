@@ -1,3 +1,9 @@
+/**
+ * Provides a network-anchored clock so lottery timing cannot be changed through the device clock.
+ *
+ * Outstanding issues: Time-based lottery checks are unavailable until a network time sample succeeds.
+ */
+
 package com.example.coders
 
 import android.os.SystemClock

@@ -1,3 +1,9 @@
+/**
+ * Lists an entrant's past reservations with options to rate, review, and view on a map.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import android.net.Uri

@@ -1,3 +1,8 @@
+/**
+ * Admin-only screen that lists every conversation in the app and opens it in the chat screen.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

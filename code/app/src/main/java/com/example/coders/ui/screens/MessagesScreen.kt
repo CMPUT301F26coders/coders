@@ -1,3 +1,8 @@
+/**
+ * Lists the signed-in user's conversations and opens them in the chat screen.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

@@ -1,3 +1,8 @@
+/**
+ * Form for a campsite owner to create a lottery for a single campsite.
+ *
+ * Outstanding issues: This screen is not wired into navigation; lottery creation uses MultiOwnerLotteryScreen.
+ */
 
 package com.example.coders.ui.screens
 

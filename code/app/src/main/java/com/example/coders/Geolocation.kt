@@ -1,3 +1,9 @@
+/**
+ * Parses campsite map locations stored as "latitude,longitude" strings into coordinates.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders
 
 /**

@@ -1,3 +1,9 @@
+/**
+ * Hub for a campsite owner's lotteries: view, create, open, and join lotteries.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.clickable

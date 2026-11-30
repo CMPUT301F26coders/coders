@@ -1,3 +1,8 @@
+/**
+ * Calendar that shows a campsite owner which dates are booked and which are free.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 

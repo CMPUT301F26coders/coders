@@ -1,3 +1,10 @@
+/**
+ * Signed-in user's profile screen for editing details and photo, switching views, managing
+ * notifications, and deleting the account.
+ *
+ * Outstanding issues: None known.
+ */
+
 package com.example.coders.ui.screens
 
 import android.app.NotificationManager
@@ -47,6 +54,11 @@ import com.example.coders.UserRole
 import com.example.coders.PhoneNumberValidation
 
 
+/**
+ * Displays the signed-in user's profile and account settings.
+ *
+ * @param navController Used to navigate to other screens.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(navController: NavController) {
@@ -663,6 +675,11 @@ fun ProfileScreen(navController: NavController) {
 }
 
 
+/**
+ * Displays the profile picture, or a default icon if none is set.
+ *
+ * @param dataUrl The stored image data URL, or null.
+ */
 @Composable
 private fun ProfileAvatar(dataUrl: String?) {
     val bitmap = remember(dataUrl) { dataUrl?.let(::dataUrlToImageBitmap) }
@@ -687,6 +704,13 @@ private fun ProfileAvatar(dataUrl: String?) {
 }
 
 
+/**
+ * Displays one editable profile field.
+ *
+ * @param label The field name.
+ * @param value The current value.
+ * @param onEdit Called when the edit button is pressed.
+ */
 @Composable
 private fun ProfileItem(
     label: String,
