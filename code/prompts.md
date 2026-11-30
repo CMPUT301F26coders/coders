@@ -50,3 +50,8 @@ campsite and dates", 2026-11-28, was used to assist with the shared booking-sele
 booking period check, the date-range selection model, saving a winner's pending lottery booking,
 the campsite list, date selection, and Confirm controls on the available dates screen, and related
 unit and instrumented tests.
+
+Anthropic, Claude Code, "Show campsite images on the entrant search screen, left of the campsite
+details with the QR code on the right", 2026-11-29, was used to assist with the read-only campsite
+image thumbnail on entrant search results, its live Firestore image listener and placeholder, and
+the related instrumented test.
