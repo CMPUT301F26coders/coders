@@ -1,3 +1,8 @@
+/**
+ * Standalone form for setting a lottery's booking period.
+ *
+ * Outstanding issues: This screen is not wired into navigation; booking periods are set in the lottery create and edit screens.
+ */
 
 package com.example.coders.ui.screens
 

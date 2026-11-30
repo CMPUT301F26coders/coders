@@ -1,3 +1,8 @@
+/**
+ * Registration screen where new users enter their name, email, phone, and account type.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 
@@ -11,17 +16,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.coders.Admin
 import com.example.coders.AuthManager
-import com.example.coders.CampOwner
-import com.example.coders.Entrant
 import com.example.coders.Profile
 import com.example.coders.ProfileRepo
 import com.example.coders.UserSession
+import com.example.coders.UserRole
+import com.example.coders.PhoneNumberValidation
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,6 +42,7 @@ fun SignUpScreen(navController: NavController) {
     var lastName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var phoneError by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
     val profileRepo = remember { ProfileRepo() }
@@ -43,7 +50,9 @@ fun SignUpScreen(navController: NavController) {
     val coroutineScope = rememberCoroutineScope()
 
     // Remember selected account type
-    var accountType by remember { mutableStateOf("Entrant") }
+    var accountType by remember {
+        mutableStateOf(UserRole.NORMAL)
+    }
 
     Column(
         modifier = Modifier
@@ -102,11 +111,17 @@ fun SignUpScreen(navController: NavController) {
         // Phone Number
         OutlinedTextField(
             value = phone,
-            onValueChange = { phone = it },
+            onValueChange = {
+                phone = it
+                phoneError = null
+            },
             placeholder = { Text("Phone number:") },
             modifier = Modifier.testTag("phoneInput"),
             shape = RoundedCornerShape(30.dp),
-            singleLine = true
+            singleLine = true,
+            isError = phoneError != null,
+            supportingText = phoneError?.let { error -> { Text(error) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
         )
 
         Spacer(modifier = Modifier.height(35.dp))
@@ -123,15 +138,14 @@ fun SignUpScreen(navController: NavController) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("Admin", "Entrant", "Campsite owner").forEach { type ->
-
+            UserRole.entries.forEach { role ->
                 FilterChip(
-                    selected = accountType == type,
+                    selected = accountType == role,
                     onClick = {
-                        accountType = type
+                        accountType = role
                     },
                     label = {
-                        Text(type, fontSize = 11.sp)
+                        Text(role.name, fontSize = 11.sp)
                     }
                 )
             }
@@ -151,32 +165,26 @@ fun SignUpScreen(navController: NavController) {
         Button(
             enabled = !isSaving,
             onClick = {
-                if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phone.isBlank()) {
+                phoneError = PhoneNumberValidation.errorFor(phone)
+                if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phoneError != null) {
                     errorMessage = buildList {
                         if (firstName.isBlank()) add("First name is empty")
                         if (lastName.isBlank()) add("Last name is empty")
                         if (email.isBlank()) add("Email is empty")
-                        if (phone.isBlank()) add("Phone is empty")
+                        phoneError?.let(::add)
                     }.joinToString("\n")
                 } else {
                     val fullName = "${firstName.trim()} ${lastName.trim()}"
-                    val profile: Profile = when (accountType) {
-                        "Admin" -> Admin(
-                            name = fullName,
-                            email = email.trim(),
-                            phone = phone.trim()
-                        )
-                        "Entrant" -> Entrant(
-                            name = fullName,
-                            email = email.trim(),
-                            phone = phone.trim()
-                        )
-                        else -> CampOwner(
-                            name = fullName,
-                            email = email.trim(),
-                            phone = phone.trim()
-                        )
-                    }
+                    val profile = Profile(
+                        name = fullName,
+                        email = email.trim(),
+                        phone = phone.trim(),
+                        type = if (accountType == UserRole.ADMIN) {
+                            "Admin"
+                        } else {
+                            "User"
+                        }
+                    )
 
                     errorMessage = ""
                     isSaving = true
@@ -189,17 +197,8 @@ fun SignUpScreen(navController: NavController) {
                                 try {
                                     AuthManager(context.applicationContext).saveUserId(profile.id)
                                     UserSession.initializeView(profile)
-                                    when (profile) {
-                                        is Admin -> { //starts by having admin in an entrant view, can switch to camp owner view
-                                            navController.navigate("home")
-                                        }
-                                        is CampOwner -> {
-                                            navController.navigate("home")
-                                        }
-                                        is Entrant -> {
-                                            navController.navigate("home")
-                                        }
-                                    }
+                                    navController.navigate("home")
+
                                 } catch (error: Exception) {
                                     errorMessage = "Profile saved, but this device couldn't remember the sign-in."
                                 }

@@ -5,6 +5,7 @@ import android.location.Geocoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.io.IOException
 
 object AddressGeocoder {
 
@@ -20,10 +21,11 @@ object AddressGeocoder {
         val geocoder = Geocoder(context, Locale.getDefault())
 
         @Suppress("DEPRECATION")
-        val results = geocoder.getFromLocationName(
-            address.trim(),
-            1
-        )
+        val results = try {
+            geocoder.getFromLocationName(address.trim(), 1)
+        } catch (e: IOException) {
+            return@withContext null
+        }
 
         val result = results?.firstOrNull()
 

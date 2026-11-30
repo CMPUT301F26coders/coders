@@ -21,13 +21,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.coders.CampOwner
 import com.example.coders.Reservation
 import com.example.coders.ReservationRepo
 import com.example.coders.ReservationStatus
 import com.example.coders.SignedInProfile
 import com.example.coders.Campsite
 import com.example.coders.CampsiteRepo
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Displays the campsite owner's reservations grouped by status.
@@ -78,8 +79,8 @@ fun OwnerReservationsScreen(navController: NavController) {
     }
 
     // Listen to the current camp owner's reservations in Firestore
-    DisposableEffect(profile?.id, profile is CampOwner, reservationRepo) {
-        val ownerId = (profile as? CampOwner)?.id
+    DisposableEffect(profile?.id, reservationRepo) {
+        val ownerId = profile?.id
 
         val listener = if (!ownerId.isNullOrBlank()) {
             reservationRepo.listenForOwnerReservations(
@@ -228,6 +229,9 @@ fun OwnerReservationsScreen(navController: NavController) {
                     Text("Guests: ${reservation.guestNumber}")
                     Text("Status: ${reservation.status}")
 
+
+                    Text(rulesAcknowledgementLabel(reservation))
+
                     // Owners can reject active reservations
                     if (
                         selectedTab == "Present" &&
@@ -342,5 +346,29 @@ fun OwnerReservationsScreen(navController: NavController) {
                 }
             }
         )
+    }
+}
+
+// The following function was added using Anthropic, Claude Code, "Implement US 02.11.01: require
+// entrants to acknowledge campsite rules and policies before confirming a reservation",
+// 2026-11-28.
+/**
+ * Describes whether the entrant agreed to the campsite rules and policies, and when.
+ *
+ * @param reservation The reservation being shown to the owner.
+ * @return A label such as "Rules & Policies: Acknowledged on 2026-11-28 14:03".
+ */
+internal fun rulesAcknowledgementLabel(reservation: Reservation): String {
+    if (!reservation.rulesAcknowledged) {
+        return "Rules & Policies: Not acknowledged"
+    }
+    val acknowledgedAt = runCatching {
+        LocalDateTime.parse(reservation.rulesAcknowledgedAt)
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+    }.getOrNull()
+    return if (acknowledgedAt == null) {
+        "Rules & Policies: Acknowledged"
+    } else {
+        "Rules & Policies: Acknowledged on $acknowledgedAt"
     }
 }

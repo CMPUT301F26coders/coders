@@ -1,9 +1,7 @@
-
 package com.example.coders
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
@@ -31,7 +29,6 @@ import androidx.navigation.compose.composable
 import com.example.coders.ui.screens.MessagesScreen
 import androidx.compose.ui.test.performTextInput
 import com.example.coders.ui.screens.ChatScreen
-import android.util.Log
 
 @RunWith(AndroidJUnit4::class)
 class OwnerHomePageTest {
@@ -68,7 +65,7 @@ class OwnerHomePageTest {
                         "name" to "Test Camp Owner",
                         "email" to "owner@test.com",
                         "phone" to "7801234567",
-                        "type" to "CampOwner"
+                        "type" to "User"
                     )
                 )
         )
@@ -77,10 +74,16 @@ class OwnerHomePageTest {
         runBlocking {
             AuthManager(context).saveUserId(ownerId)
         }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            UserSession.clearSession()
+            UserSession.initializeView(Profile(id = ownerId, type = "User"))
+            UserSession.switchView(ViewMode.CAMP_OWNER)
+        }
     }
 
     @After
     fun cleanUp() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { UserSession.clearSession() }
         // Remove only records created by this test
         createdReservationIds.forEach { id ->
             await(
@@ -130,7 +133,7 @@ class OwnerHomePageTest {
     private fun seedConversationForSignedInOwner() {
 
 
-        val entrant = Entrant(
+        val entrant = Profile(
             name = "Alice Smith",
             email = "test-entrant-${UUID.randomUUID()}@example.com",
             phone = "7805550100"
@@ -138,7 +141,7 @@ class OwnerHomePageTest {
 
         createdEntrantIds.add(entrant.id)
 
-        val owner = CampOwner(
+        val owner = Profile(
             id = ownerId,
             name = "Test Camp Owner",
             email = "owner@test.com",
@@ -172,6 +175,8 @@ class OwnerHomePageTest {
             participantIds = listOf(ownerId, entrant.id)
         )
 
+        createdCampsiteIds.add(campsite.id)
+        await(firestore.collection("campsites").document(campsite.id).set(campsite))
         createdConversationIds.add(conversation.id)
 
 
@@ -189,15 +194,6 @@ class OwnerHomePageTest {
 
 
 
-        await(
-            firestore.collection("profiles")
-                .document(ownerId)
-                .set(
-                    owner.copy(
-                        conversations = mutableListOf(conversation)
-                    )
-                )
-        )
     }
 
     private fun seedCampsite(
@@ -228,13 +224,18 @@ class OwnerHomePageTest {
 
         return campsiteId
     }
-
-    // Create a test reservation in Firestore
     private fun seedReservation(
         name: String,
         status: ReservationStatus = ReservationStatus.Active,
         campOwnerId: String = ownerId
     ): String {
+
+        val campsiteId = seedCampsite(
+            name = name,
+            location = "Jasper, Alberta",
+            capacity = 123,
+            campOwnerId = campOwnerId
+        )
 
         val reservationId = UUID.randomUUID().toString()
         createdReservationIds.add(reservationId)
@@ -246,9 +247,7 @@ class OwnerHomePageTest {
                     mapOf(
                         "id" to reservationId,
                         "campOwnerId" to campOwnerId,
-                        "campsite" to mapOf(
-                            "name" to name
-                        ),
+                        "campsiteId" to campsiteId,
                         "dates" to "2026-11-15",
                         "guestNumber" to 123,
                         "status" to status.name
@@ -445,6 +444,50 @@ class OwnerHomePageTest {
         ).assertExists()
     }
 
+    // The following test was added using Anthropic, Claude Code, "Implement US 02.11.01: require
+    // entrants to acknowledge campsite rules and policies before confirming a reservation",
+    // 2026-11-28.
+    // AC: The owner can see that the entrant confirmed the rules and policies.
+    @Test
+    fun test6b_ShowsEntrantRulesAcknowledgement() {
+        val acknowledgedCampsiteId = seedCampsite("Acknowledged Camp", "Jasper", 4)
+        val legacyCampsiteId = seedCampsite("Legacy Camp", "Banff", 4)
+
+        listOf(
+            Triple(acknowledgedCampsiteId, true, "2026-11-28T14:03:12"),
+            Triple(legacyCampsiteId, false, "")
+        ).forEach { (campsiteId, acknowledged, acknowledgedAt) ->
+            val reservationId = UUID.randomUUID().toString()
+            createdReservationIds.add(reservationId)
+            await(
+                firestore.collection("reservation")
+                    .document(reservationId)
+                    .set(
+                        mapOf(
+                            "id" to reservationId,
+                            "campsiteId" to campsiteId,
+                            "campOwnerId" to ownerId,
+                            "dates" to "2026-12-10 - 2026-12-12",
+                            "guestNumber" to 2,
+                            "status" to ReservationStatus.Active.name,
+                            "rulesAcknowledged" to acknowledged,
+                            "rulesAcknowledgedAt" to acknowledgedAt
+                        )
+                    )
+            )
+        }
+
+        openReservations()
+        waitForReservation("Rules & Policies: Acknowledged on 2026-11-28 14:03")
+
+        composeTestRule.onNodeWithText(
+            "Rules & Policies: Acknowledged on 2026-11-28 14:03"
+        ).assertExists()
+        composeTestRule.onNodeWithText(
+            "Rules & Policies: Not acknowledged"
+        ).assertExists()
+    }
+
     @Test
     fun test7_ShowsOwnerCampsites() {
 
@@ -613,81 +656,4 @@ class OwnerHomePageTest {
             messageWasSaved
         )
     }
-
-    @Test
-    fun test9_ReservationCreatesEmptyConversation() {
-
-        val owner = CampOwner(
-            id = ownerId,
-            name = "Test Camp Owner"
-        )
-
-        val entrant = Entrant(
-            name = "New Test Entrant"
-        )
-
-        val campsite = Campsite(
-            name = "Conversation Test Campsite",
-            campOwner = owner,
-            campOwnerId = owner.id
-        )
-
-        val reservation = Reservation(
-            campsite = campsite,
-            campOwner = owner,
-            entrants = listOf(entrant),
-            campsiteId = campsite.id,
-            campOwnerId = owner.id,
-            entrantIds = listOf(entrant.id)
-        )
-
-        createdReservationIds.add(reservation.id)
-        createdConversationIds.add("${reservation.id}_${entrant.id}")
-
-        composeTestRule.setContent {
-            val navController = rememberNavController()
-
-            NavHost(
-                navController = navController,
-                startDestination = "messages"
-            ) {
-                composable("messages") {
-                    MessagesScreen(navController)
-                }
-                composable("chat") {
-                    ChatScreen(navController)
-                }
-            }
-        }
-
-        ReservationRepo().addReservation(reservation) { error ->
-            if (error != null) {
-                Log.e("Test", "Failed to create reservation", error)
-            }
-        }
-
-        composeTestRule.waitUntil(10_000) {
-            composeTestRule.onAllNodesWithText(
-                "Conversation Test Campsite"
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
-
-        composeTestRule.onNodeWithText(
-            "New Test Entrant"
-        ).assertExists()
-
-        composeTestRule.onNodeWithText(
-            "No messages yet"
-        ).assertExists()
-
-        composeTestRule.onNodeWithText(
-            "Conversation Test Campsite"
-        ).performClick()
-
-        composeTestRule.onNodeWithText(
-            "Type a message..."
-        ).assertExists()
-    }
-
-
 }

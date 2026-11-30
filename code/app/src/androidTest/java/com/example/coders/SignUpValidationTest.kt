@@ -61,4 +61,21 @@ class SignUpValidationTest {
         composeTestRule.onNodeWithText("Phone is empty", substring = true).assertExists()
         composeTestRule.onNodeWithText("Home").assertDoesNotExist()
     }
+
+    /** Invalid phone text is rejected without trying to save a profile. */
+    @Test
+    fun invalidPhoneNumberShowsErrorAndKeepsUserOnSignUp() {
+        waitForSignUpScreen()
+        composeTestRule.onNodeWithTag("firstNameInput").performTextInput("Alex")
+        composeTestRule.onNodeWithTag("lastNameInput").performTextInput("Camper")
+        composeTestRule.onNodeWithTag("emailInput").performTextInput("alex@example.com")
+        composeTestRule.onNodeWithTag("phoneInput").performTextInput("780-ABC-0100")
+        composeTestRule.onNodeWithText("Sign Up").performClick()
+
+        composeTestRule.onNodeWithText(
+            com.example.coders.PhoneNumberValidation.INVALID_MESSAGE,
+            substring = true
+        ).assertExists()
+        composeTestRule.onNodeWithText("Home").assertDoesNotExist()
+    }
 }

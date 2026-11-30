@@ -1,3 +1,8 @@
+/**
+ * Lets a campsite owner pick another owner's lottery and contribute campsites to it.
+ *
+ * Outstanding issues: This screen is not wired into navigation; joining uses OwnerJoinLotteryScreen.
+ */
 
 package com.example.coders.ui.screens
 

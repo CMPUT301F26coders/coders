@@ -1,7 +1,11 @@
+/**
+ * Lists the signed-in user's conversations and opens them in the chat screen.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,18 +23,17 @@ import androidx.navigation.NavController
 import com.example.coders.R
 import com.example.coders.SignedInProfile
 import com.example.coders.Conversation
-import com.google.firebase.firestore.ListenerRegistration
 import android.util.Log
 import androidx.compose.runtime.*
 import com.example.coders.ConversationRepo
 import com.example.coders.CampsiteRepo
 import com.example.coders.ProfileRepo
-import com.example.coders.CampOwner
-import com.example.coders.Entrant
 import com.example.coders.MessageSummary
-
-
-
+import com.example.coders.MessageBox
+import com.example.coders.ReservationRepo
+import com.example.coders.ReservationStatus
+import com.example.coders.ViewMode
+import com.example.coders.UserSession
 
 
 /**
@@ -47,6 +50,7 @@ fun MessagesScreen(navController: NavController) {
     val conversationRepo = remember { ConversationRepo() }
     val profileRepo = remember { ProfileRepo() }
     val campsiteRepo = remember { CampsiteRepo() }
+    val reservationRepo = remember { ReservationRepo() }
 
     var conversations by remember(profile?.id) {
         mutableStateOf<List<Conversation>>(emptyList())
@@ -58,6 +62,70 @@ fun MessagesScreen(navController: NavController) {
 
     var loadError by remember(profile?.id) {
         mutableStateOf<String?>(null)
+    }
+
+
+
+
+    DisposableEffect(profileRepo, campsiteRepo) {
+        onDispose {
+            profileRepo.close()
+            campsiteRepo.close()
+        }
+    }
+    // Create missing conversations for active and past reservations
+    DisposableEffect(profile?.id, UserSession.viewMode, reservationRepo, conversationRepo) {
+        val userId = profile?.id
+
+        val listener = if (!userId.isNullOrBlank()) {
+            when (UserSession.viewMode) {
+                ViewMode.ENTRANT -> {
+                    reservationRepo.listenForEntrantReservations(
+                        entrantId = userId,
+                        onUpdate = { reservations ->
+                            reservations.filter {
+                                it.status == ReservationStatus.Active ||
+                                        it.status == ReservationStatus.Past
+                            }.forEach { reservation ->
+                                conversationRepo.createConversationsForReservation(
+                                    reservation
+                                )
+                            }
+                        },
+                        onError = { error ->
+                            Log.e("MessagesScreen", "Failed to load reservations", error)
+                        }
+                    )
+                }
+
+                ViewMode.CAMP_OWNER -> {
+                    reservationRepo.listenForOwnerReservations(
+                        campOwnerId = userId,
+                        onUpdate = { reservations ->
+                            reservations.filter {
+                                it.status == ReservationStatus.Active ||
+                                        it.status == ReservationStatus.Past
+                            }.forEach { reservation ->
+                                conversationRepo.createConversationsForReservation(
+                                    reservation
+                                )
+                            }
+                        },
+                        onError = { error ->
+                            Log.e("MessagesScreen", "Failed to load reservations", error)
+                        }
+                    )
+                }
+
+                else -> null
+            }
+        } else {
+            null
+        }
+
+        onDispose {
+            listener?.remove()
+        }
     }
 
     // Listen for conversations belonging to the signed-in user
@@ -101,17 +169,20 @@ fun MessagesScreen(navController: NavController) {
         mutableStateOf<List<MessageSummary>>(emptyList())
     }
 
-    DisposableEffect(conversations, profile, profileRepo, campsiteRepo) {
+    DisposableEffect(conversations, profile?.id, profileRepo, campsiteRepo) {
 
         var disposed = false
         val summaries = MutableList<MessageSummary?>(conversations.size) { null }
+        if (conversations.isEmpty()) {
+            messageSummaries = emptyList()
+        }
 
         conversations.forEachIndexed { index, conversation ->
 
-            val otherPersonId = when (profile) {
-                is CampOwner -> conversation.entrantId
-                is Entrant -> conversation.campOwnerId
-                else -> ""
+            val otherPersonId = when (profile?.id) {
+                conversation.campOwnerId -> conversation.entrantId
+                conversation.entrantId -> conversation.campOwnerId
+                else -> return@forEachIndexed
             }
 
             //if (otherPersonId.isBlank() || conversation.campsiteId.isBlank()) {
@@ -180,16 +251,19 @@ fun MessagesScreen(navController: NavController) {
                     )
                 }
 
-                messageSummaries.isEmpty() -> {
+                conversations.isEmpty() -> {
                     Text("No conversations yet.")
                 }
 
+                messageSummaries.isEmpty() -> {
+                    CircularProgressIndicator()
+                }
                 else -> {
                     messageSummaries.forEach { summary ->
 
                         MessageBox(
                             name = summary.campsiteName,
-                            owner = summary.otherPersonName,
+                            otherPerson = summary.otherPersonName,
                             message = summary.latestMessage,
                             date = summary.latestDate,
                             picture = R.drawable.ic_launcher_foreground,
@@ -200,59 +274,5 @@ fun MessagesScreen(navController: NavController) {
                 }
             }
         }
-    }
-}
-
-
-/** Displays one campsite conversation preview and opens its chat when selected. */
-@Composable
-fun MessageBox(
-    name: String,
-    owner: String,
-    message: String,
-    date: String,
-    picture: Int,
-    conversationId: String,
-    navController: NavController
-) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp)
-    ) {
-
-        OutlinedButton(
-            onClick = {
-                ChatData.owner = owner
-                ChatData.conversationId = conversationId
-                navController.navigate("chat")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                Image(
-                    painter = painterResource(picture),
-                    contentDescription = name,
-                    modifier = Modifier.size(60.dp)
-                )
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(name, fontWeight = FontWeight.Bold)
-                    Text(owner)
-                    Text(message)
-                    Text(date)
-                }
-            }
-        }
-
     }
 }

@@ -19,6 +19,9 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TestRule
@@ -56,7 +59,7 @@ class EntrantReservationCancellationTest {
     /** Waits for a Firebase task or fails after the test timeout. */
     private fun <T> await(task: Task<T>): T = Tasks.await(task, 20, TimeUnit.SECONDS)
 
-    /** Signs up a fresh entrant and waits until the Home screen is visible. */
+    /** Signs up a fresh normal profile and waits until the Home screen is visible. */
     private fun openHome() {
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
             composeTestRule.onAllNodesWithTag("firstNameInput")
@@ -66,7 +69,7 @@ class EntrantReservationCancellationTest {
         composeTestRule.onNodeWithTag("lastNameInput").performTextInput("Test")
         composeTestRule.onNodeWithTag("emailInput").performTextInput(testEmail)
         composeTestRule.onNodeWithTag("phoneInput").performTextInput("7801234567")
-        composeTestRule.onNodeWithText("Entrant").performClick()
+        composeTestRule.onNodeWithText(UserRole.NORMAL.name).performClick()
         composeTestRule.onNodeWithText("Sign Up").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
@@ -102,7 +105,7 @@ class EntrantReservationCancellationTest {
                     "name" to "Cancellation Camp Owner",
                     "email" to "cancellation-owner-${UUID.randomUUID()}@example.com",
                     "phone" to "7805550199",
-                    "type" to "CampOwner"
+                    "type" to "User"
                 )
             )
         )
@@ -146,8 +149,8 @@ class EntrantReservationCancellationTest {
             ?: error("The sign-up flow did not save the entrant profile ID")
         val entrant = await(
             firestore.collection("profiles").document(entrantId).get()
-        ).toObject(Entrant::class.java)
-            ?: error("The signed-in entrant profile was not saved to Firestore")
+        ).toObject(Profile::class.java)
+            ?: error("The signed-in profile was not saved to Firestore")
 
         return entrant.reservations.first { it.id == reservationId }.status
     }
@@ -163,6 +166,9 @@ class EntrantReservationCancellationTest {
     @Test
     fun test20_CancelReservationUpdatesFirestoreAndRemovesItFromActiveReservations() {
         openHome()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entrantId = runBlocking { AuthManager(context).getCurrentUserId() }
+            ?: error("The signed-in entrant profile ID was not saved")
         val reservationId = seedActiveReservationForSignedInEntrant()
         openEntrantReservations()
 
@@ -190,5 +196,19 @@ class EntrantReservationCancellationTest {
         }
 
         composeTestRule.onNodeWithText(campsiteName).assertDoesNotExist()
+
+        val notificationId = UUID.nameUUIDFromBytes(
+            "cancellation:$reservationId:$entrantId".toByteArray()
+        ).toString()
+        val notificationDocument = firestore.collection("notification").document(notificationId)
+        createdDocuments += notificationDocument
+        val cancellationNotification = await(notificationDocument.get())
+            .toObject(Notification::class.java)
+
+        assertNotNull("A cancellation should create a confirmation notification", cancellationNotification)
+        assertEquals("Cancellation Confirmed", cancellationNotification!!.title)
+        assertEquals(entrantId, cancellationNotification.recipientId)
+        assertTrue(cancellationNotification.content.contains(campsiteName))
+        assertTrue(cancellationNotification.content.contains("2026-11-15 - 2026-11-17"))
     }
 }

@@ -9,6 +9,26 @@
 
 package com.example.coders
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import com.example.coders.ui.screens.ChatData
+
 /**
  * The information needed to display one conversation in the messages list.
  *
@@ -27,21 +47,25 @@ data class MessageSummary(
 )
 
 /**
- * Creates message-list rows for the signed-in profile.
- * Entrants see the camp owner as the conversation partner; camp owners see the entrant.
- * Profiles without a conversation list, including admins, produce no rows.
+ * Creates message-list rows for the signed-in user.
+ * Determines the conversation partner using participant IDs.
+ * Profiles without conversations produce no rows.
  *
  * @return One summary for each conversation associated with this profile.
  */
 fun Profile?.toMessageSummaries(): List<MessageSummary> {
-    val conversationsAndPartner = when (this) {
-        is Entrant -> conversations.map { it to it.campOwner.name }
-        is CampOwner -> conversations.map { it to it.entrant.name }
-        else -> emptyList()
-    }
+    if (this == null) return emptyList()
 
-    return conversationsAndPartner.map { (conversation, otherPersonName) ->
+    return conversations.mapNotNull { conversation ->
+
+        val otherPersonName = when (id) {
+            conversation.campOwnerId -> conversation.entrant.name
+            conversation.entrantId -> conversation.campOwner.name
+            else -> return@mapNotNull null
+        }
+
         val latestMessage = conversation.messages.lastOrNull()
+
         MessageSummary(
             campsiteName = conversation.campsite.name,
             otherPersonName = otherPersonName,
@@ -49,5 +73,59 @@ fun Profile?.toMessageSummaries(): List<MessageSummary> {
             latestDate = latestMessage?.date ?: "",
             conversationId = conversation.id
         )
+    }
+}
+
+
+/** Displays one campsite conversation preview and opens its chat when selected. */
+@Composable
+fun MessageBox(
+    name: String,
+    otherPerson: String,
+    message: String,
+    date: String,
+    picture: Int,
+    conversationId: String,
+    navController: NavController
+) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+    ) {
+
+        OutlinedButton(
+            onClick = {
+                ChatData.otherPerson = otherPerson
+                ChatData.conversationId = conversationId
+                navController.navigate("chat")
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Image(
+                    painter = painterResource(picture),
+                    contentDescription = name,
+                    modifier = Modifier.size(60.dp)
+                )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(name, fontWeight = FontWeight.Bold)
+                    Text(otherPerson)
+                    Text(message)
+                    Text(date)
+                }
+            }
+        }
+
     }
 }

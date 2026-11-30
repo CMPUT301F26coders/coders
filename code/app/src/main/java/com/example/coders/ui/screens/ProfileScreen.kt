@@ -1,16 +1,8 @@
 /**
- * Displays and manages profile information for all user types.
+ * Signed-in user's profile screen for editing details and photo, switching views, managing
+ * notifications, and deleting the account.
  *
- * Allows users to view and update their personal information
- * and delete their profiles.
- *
- * Entrant view provides notification preferences.
- * Administrators can switch between entrant, campsite owner,
- * and administrator interfaces.
- *
- * Outstanding issues:
- * Deleting a profile does not automatically remove associated
- * reservations, conversations, or notifications.
+ * Outstanding issues: None known.
  */
 
 package com.example.coders.ui.screens
@@ -40,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -56,19 +50,16 @@ import androidx.core.content.edit
 import com.example.coders.Profile
 import com.example.coders.UserSession
 import com.example.coders.ViewMode
-import com.example.coders.Admin
+import com.example.coders.UserRole
+import com.example.coders.PhoneNumberValidation
+
 
 /**
- * Displays the user's profile and account management options.
+ * Displays the signed-in user's profile and account settings.
  *
- * Loads profile information from Firestore and allows the user to edit
- * personal details, toggle notification preferences, or delete their profile.
- *
- * @param navController Used to navigate between screens.
+ * @param navController Used to navigate to other screens.
  */
-// The following composable was modified using OpenAI, Codex, "Implement US 01.08.02: add, update,
-// and remove profile images stored as Firestore data URLs", 2026-11-22.
-@OptIn(ExperimentalMaterial3Api::class) //needed for dropdown menu
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(navController: NavController) {
     val context = LocalContext.current
@@ -94,8 +85,7 @@ fun ProfileScreen(navController: NavController) {
     var profileImage by remember { mutableStateOf<ImageRecord?>(null) }
     var profileImageMenuExpanded by remember { mutableStateOf(false) }
 
-    // The following block was modified using OpenAI, Codex, "Implement US 01.08.02: add, update,
-    // and remove profile images stored as Firestore data URLs", 2026-11-22.
+
     val profileImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -139,7 +129,8 @@ fun ProfileScreen(navController: NavController) {
                     } else {
                         db.collection("profiles").document(id).get()
                             .addOnSuccessListener {
-                                dnd = it.getBoolean("doNotDisturb") ?: false
+                                dnd = it.getBoolean("doNotDisturb")
+                                    ?: !(it.getBoolean("receiveNotifications") ?: true)
                                 context.getSharedPreferences(
                                     "entrant_notification_settings",
                                     Context.MODE_PRIVATE
@@ -161,8 +152,7 @@ fun ProfileScreen(navController: NavController) {
         }
     }
 
-    // The following block was modified using OpenAI, Codex, "Implement US 01.08.02: add, update,
-    // and remove profile images stored as Firestore data URLs", 2026-11-22.
+
     DisposableEffect(user?.id) {
         val profileId = user?.id
         if (profileId == null) {
@@ -217,12 +207,8 @@ fun ProfileScreen(navController: NavController) {
                     Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // The following block was modified using OpenAI, Codex, "Implement US 01.08.02: add, update,
-                    // and remove profile images stored as Firestore data URLs", 2026-11-22.
                     ProfileAvatar(profileImage?.url)
 
-                    // The following block was modified using OpenAI, Codex, "Implement US 01.08.02: add, update,
-                    // and remove profile images stored as Firestore data URLs", 2026-11-22.
                     if (profileImage == null) {
                         TextButton(
                             onClick = {
@@ -326,59 +312,59 @@ fun ProfileScreen(navController: NavController) {
 
                         HorizontalDivider()
 
-                        Text("Account Type: ${p.type}")
+                        Text("Account Type: ${UserSession.userRole.name}")
                     }
                 }
-                if (p is Admin) {
 
-                    var expanded by remember { mutableStateOf(false) }
+                var expanded by remember { mutableStateOf(false) }
 
-                    val viewOptions = listOf(
-                        ViewMode.ADMIN,
-                        ViewMode.ENTRANT,
-                        ViewMode.CAMP_OWNER
+                val viewOptions = listOf(
+                    ViewMode.ADMIN,
+                    ViewMode.ENTRANT,
+                    ViewMode.CAMP_OWNER
+                ).filter { mode ->
+                    mode != ViewMode.ADMIN || UserSession.userRole == UserRole.ADMIN
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = !expanded }
+                ) {
+                    OutlinedTextField(
+                        value = UserSession.viewMode.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Switch View") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(
+                                expanded = expanded
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     )
 
-                    ExposedDropdownMenuBox(
+                    ExposedDropdownMenu(
                         expanded = expanded,
-                        onExpandedChange = { expanded = !expanded }
+                        onDismissRequest = { expanded = false }
                     ) {
-                        OutlinedTextField(
-                            value = UserSession.viewMode.name,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Switch View") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(
-                                    expanded = expanded
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        )
-
-                        ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false }
-                        ) {
-                            viewOptions.forEach { mode ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            when (mode) {
-                                                ViewMode.ADMIN -> "Admin"
-                                                ViewMode.ENTRANT -> "Entrant"
-                                                ViewMode.CAMP_OWNER -> "Campsite Owner"
-                                            }
-                                        )
-                                    },
-                                    onClick = {
-                                        UserSession.switchView(p, mode)
-                                        expanded = false
-                                    }
-                                )
-                            }
+                        viewOptions.forEach { mode ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        when (mode) {
+                                            ViewMode.ADMIN -> "Admin"
+                                            ViewMode.ENTRANT -> "Entrant"
+                                            ViewMode.CAMP_OWNER -> "Campsite Owner"
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    UserSession.switchView(mode)
+                                    expanded = false
+                                }
+                            )
                         }
                     }
                 }
@@ -411,6 +397,19 @@ fun ProfileScreen(navController: NavController) {
                                 )
                             }
                             HorizontalDivider()
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                    .clickable {
+                                        navController.navigate("campsite_memories")
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Place, null)
+                                Spacer(Modifier.width(12.dp))
+                                Text("Campsite Memories", Modifier.weight(1f))
+                                Icon(Icons.Default.ChevronRight, null)
+                            }
+                            HorizontalDivider()
                         }
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -436,12 +435,16 @@ fun ProfileScreen(navController: NavController) {
         }
     }
 
-    // Edit an individual field
     editField?.let { field ->
         val value = editValue.trim()
         val valid = if (field == "Email") {
             Patterns.EMAIL_ADDRESS.matcher(value).matches()
+        } else if (field == "Phone Number") {
+            PhoneNumberValidation.isValid(value)
         } else value.isNotEmpty()
+        val phoneError = if (field == "Phone Number" && editValue.isNotBlank()) {
+            PhoneNumberValidation.errorFor(editValue)
+        } else null
 
         AlertDialog(
             onDismissRequest = { if (!busy) editField = null },
@@ -452,7 +455,14 @@ fun ProfileScreen(navController: NavController) {
                     onValueChange = { editValue = it },
                     label = { Text(field) },
                     singleLine = true,
-                    enabled = !busy
+                    enabled = !busy,
+                    isError = phoneError != null,
+                    supportingText = phoneError?.let { message -> { Text(message) } },
+                    keyboardOptions = if (field == "Phone Number") {
+                        KeyboardOptions(keyboardType = KeyboardType.Phone)
+                    } else {
+                        KeyboardOptions.Default
+                    }
                 )
             },
             confirmButton = {
@@ -475,9 +485,9 @@ fun ProfileScreen(navController: NavController) {
                         .update(key, updated)
                         .addOnSuccessListener {
                             user = when (key) {
-                                "name" -> p.withUpdatedDetails(name = updated)
-                                "email" -> p.withUpdatedDetails(email = updated)
-                                else -> p.withUpdatedDetails(phone = updated)
+                                "name" -> p.copy(name = updated)
+                                "email" -> p.copy(email = updated)
+                                else -> p.copy(phone = updated)
                             }
                             busy = false
                             editField = null
@@ -499,7 +509,6 @@ fun ProfileScreen(navController: NavController) {
         )
     }
 
-    // Notification confirmation
     pendingDnd?.let { requested ->
         AlertDialog(
             onDismissRequest = { if (!busy) pendingDnd = null },
@@ -518,7 +527,12 @@ fun ProfileScreen(navController: NavController) {
                     val p = user ?: return@Button
                     busy = true
                     db.collection("profiles").document(p.id)
-                        .update("doNotDisturb", requested)
+                        .update(
+                            mapOf(
+                                "doNotDisturb" to requested,
+                                "receiveNotifications" to !requested
+                            )
+                        )
                         .addOnSuccessListener {
                             dnd = requested
                             context.getSharedPreferences(
@@ -555,7 +569,6 @@ fun ProfileScreen(navController: NavController) {
         )
     }
 
-    // Notification success
     notificationSuccess?.let { off ->
         AlertDialog(
             onDismissRequest = { notificationSuccess = null },
@@ -578,7 +591,6 @@ fun ProfileScreen(navController: NavController) {
         )
     }
 
-    // Delete confirmation
     if (deleteConfirm) {
         AlertDialog(
             onDismissRequest = { if (!busy) deleteConfirm = false },
@@ -662,12 +674,11 @@ fun ProfileScreen(navController: NavController) {
     }
 }
 
-// The following composable was added using OpenAI, Codex, "Implement US 01.08.02: add, update,
-// and remove profile images stored as Firestore data URLs", 2026-11-22.
+
 /**
- * Renders a circular profile image or the shared default avatar when no decodable image exists.
+ * Displays the profile picture, or a default icon if none is set.
  *
- * @param dataUrl The selected profile image stored as a data URL, if any.
+ * @param dataUrl The stored image data URL, or null.
  */
 @Composable
 private fun ProfileAvatar(dataUrl: String?) {
@@ -692,12 +703,13 @@ private fun ProfileAvatar(dataUrl: String?) {
     }
 }
 
+
 /**
- * Displays a profile field with its current value and an edit button.
+ * Displays one editable profile field.
  *
- * @param label The name of the profile field.
- * @param value The current value of the field.
- * @param onEdit Callback invoked when the edit button is pressed.
+ * @param label The field name.
+ * @param value The current value.
+ * @param onEdit Called when the edit button is pressed.
  */
 @Composable
 private fun ProfileItem(

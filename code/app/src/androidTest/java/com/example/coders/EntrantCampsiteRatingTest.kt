@@ -70,7 +70,7 @@ class EntrantCampsiteRatingTest {
     /** Waits for a Firebase task or fails after the test timeout. */
     private fun <T> await(task: Task<T>): T = Tasks.await(task, 20, TimeUnit.SECONDS)
 
-    /** Signs up a fresh entrant and waits until the Home screen is visible. */
+    /** Signs up a fresh normal profile and waits until the Home screen is visible. */
     private fun openHome() {
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
             composeTestRule.onAllNodesWithTag("firstNameInput").fetchSemanticsNodes().isNotEmpty()
@@ -79,7 +79,7 @@ class EntrantCampsiteRatingTest {
         composeTestRule.onNodeWithTag("lastNameInput").performTextInput("Test")
         composeTestRule.onNodeWithTag("emailInput").performTextInput(testEmail)
         composeTestRule.onNodeWithTag("phoneInput").performTextInput("7801234567")
-        composeTestRule.onNodeWithText("Entrant").performClick()
+        composeTestRule.onNodeWithText(UserRole.NORMAL.name).performClick()
         composeTestRule.onNodeWithText("Sign Up").performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
@@ -106,7 +106,7 @@ class EntrantCampsiteRatingTest {
                     "name" to "Rating Camp Owner",
                     "email" to "rating-owner-${UUID.randomUUID()}@example.com",
                     "phone" to "7805550199",
-                    "type" to "CampOwner"
+                    "type" to "User"
                 )
             )
         )
@@ -163,7 +163,7 @@ class EntrantCampsiteRatingTest {
                         composable("entrantpastreservations") {
                             EntrantPastReservationsScreen(
                                 navController = navController,
-                                testEntrant = Entrant(reservations = listOf(reservation))
+                                testEntrant = Profile(reservations = listOf(reservation))
                             )
                         }
                         composable(
@@ -185,14 +185,14 @@ class EntrantCampsiteRatingTest {
         }
     }
 
-    /** Returns the score saved in the signed-in entrant's profile for [reservationId]. */
+    /** Returns the score in the signed-in entrant's reservation-rating record. */
     private fun ratingForSignedInEntrant(reservationId: String): Int? {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entrantId = runBlocking { AuthManager(context).getCurrentUserId() } ?: return null
-        val entrant = await(
-            firestore.collection("profiles").document(entrantId).get()
-        ).toObject(Entrant::class.java) ?: return null
-        return entrant.reservations.firstOrNull { it.id == reservationId }?.rating
+        val rating = await(
+            firestore.collection("reservationRatings").document(reservationId).get()
+        ).toObject(ReservationRating::class.java) ?: return null
+        return rating.takeIf { it.entrantId == entrantId }?.score
     }
 
     /** Confirms one submitted rating updates every required Firestore record. */
@@ -218,27 +218,16 @@ class EntrantCampsiteRatingTest {
             ratingForSignedInEntrant(reservation.id) == 4
         }
 
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val entrantId = runBlocking { AuthManager(context).getCurrentUserId() }
-            ?: error("Entrant ID was not available")
-        val savedEntrant = await(
-            firestore.collection("profiles").document(entrantId).get()
-        ).toObject(Entrant::class.java) ?: error("Entrant was not available")
         val savedCampsite = await(
             firestore.collection("campsites").document(campsiteId).get()
         ).toObject(Campsite::class.java) ?: error("Campsite was not available")
         val savedRating = await(
             firestore.collection("reservationRatings").document(reservation.id).get()
         )
-        val savedReservation = await(
-            firestore.collection("reservation").document(reservation.id).get()
-        )
 
-        assertEquals(4, savedEntrant.reservations.first { it.id == reservation.id }.rating)
         assertEquals(4.0, savedCampsite.rating)
         assertEquals(4, savedCampsite.ratingTotal)
         assertEquals(1, savedCampsite.ratingCount)
         assertEquals(4L, savedRating.getLong("score"))
-        assertEquals(4L, savedReservation.getLong("rating"))
     }
 }

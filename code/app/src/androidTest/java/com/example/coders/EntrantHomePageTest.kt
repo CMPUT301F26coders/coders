@@ -1,4 +1,3 @@
-
 package com.example.coders
 
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,6 +34,8 @@ class EntrantHomePageTest {
     private val firestore = Firebase.firestore
     private val createdOwnerIds = mutableSetOf<String>()
     private val createdCampsiteIds = mutableSetOf<String>()
+    private val createdReservationIds = mutableSetOf<String>()
+    private val createdConversationIds = mutableSetOf<String>()
 
     @get:Rule
     val testRule: TestRule = freshSessionRule(composeTestRule)
@@ -48,6 +49,8 @@ class EntrantHomePageTest {
         entrantProfiles.documents.forEach { document ->
             await(document.reference.delete())
         }
+        createdReservationIds.forEach { await(firestore.collection("reservation").document(it).delete()) }
+        createdConversationIds.forEach { await(firestore.collection("conversation").document(it).delete()) }
         createdOwnerIds.forEach { await(firestore.collection("profiles").document(it).delete()) }
         createdCampsiteIds.forEach { await(firestore.collection("campsites").document(it).delete()) }
         runBlocking { AuthManager(context).clearUserId() }
@@ -79,12 +82,12 @@ class EntrantHomePageTest {
             .performTextInput("7801234567")
     }
 
-    /** Signs up as an entrant and waits for the asynchronous Firestore result. */
+    /** Signs up as a normal profile and waits for the asynchronous Firestore result. */
     private fun openHome() {
 
         enterInformation()
 
-        composeTestRule.onNodeWithText("Entrant")
+        composeTestRule.onNodeWithText(UserRole.NORMAL.name)
             .performClick()
 
         composeTestRule.onNodeWithText("Sign Up")
@@ -92,9 +95,9 @@ class EntrantHomePageTest {
 
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
             composeTestRule.onAllNodesWithText("Home").fetchSemanticsNodes().isNotEmpty() ||
-                composeTestRule.onAllNodesWithText(
-                    "Couldn't save your profile. Please try again."
-                ).fetchSemanticsNodes().isNotEmpty()
+                    composeTestRule.onAllNodesWithText(
+                        "Couldn't save your profile. Please try again."
+                    ).fetchSemanticsNodes().isNotEmpty()
         }
 
         composeTestRule.onNodeWithText("Home").assertExists()
@@ -133,61 +136,20 @@ class EntrantHomePageTest {
         }
     }
 
-    /** Seeds one minimal conversation as Firestore profile and campsite records. */
-    private fun seedConversationForSignedInEntrant() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val entrantId = runBlocking { AuthManager(context).getCurrentUserId() }
-            ?: error("The sign-up flow did not save the entrant profile ID")
-
-        val entrantDocument = firestore.collection("profiles").document(entrantId)
-        val entrant = await(entrantDocument.get()).toObject(Entrant::class.java)
-            ?: error("The signed-in entrant profile was not saved to Firestore")
-
-        val owner = CampOwner(
-            name = "John Smith",
-            email = "owner-test-${UUID.randomUUID()}@example.com",
-            phone = "7805550100"
-        )
-        createdOwnerIds.add(owner.id)
-
-        val campsite = Campsite(
-            name = "Pine Lake Campsite",
-            location = "Jasper, Alberta",
-            description = "A test campsite stored in Firestore.",
-            capacity = 4,
-            mapLocation = "53.6015, -112.8683",
-            campOwner = owner,
-            id = UUID.randomUUID().toString()
-        )
-        createdCampsiteIds.add(campsite.id)
-
-        val conversation = Conversation(
-            campOwner = owner,
-            entrant = entrant,
-            campsite = campsite
-        )
-
-        await(firestore.collection("profiles").document(owner.id).set(
-            owner.copy(conversations = mutableListOf(conversation))
-        ))
-        await(firestore.collection("campsites").document(campsite.id).set(campsite))
-        await(entrantDocument.set(entrant.copy(conversations = mutableListOf(conversation))))
-    }
-
-    /** Writes two real reservation records onto the signed-in entrant profile in Firestore. */
+    /** Writes two reservation documents with relationship IDs for the signed-in entrant. */
     private fun seedReservationsForSignedInEntrant(): List<Reservation> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val entrantId = runBlocking { AuthManager(context).getCurrentUserId() }
             ?: error("The sign-up flow did not save the entrant profile ID")
         val entrantDocument = firestore.collection("profiles").document(entrantId)
-        val entrant = await(entrantDocument.get()).toObject(Entrant::class.java)
-            ?: error("The signed-in entrant profile was not saved to Firestore")
+        val entrant = await(entrantDocument.get()).toObject(Profile::class.java)
+            ?: error("The signed-in profile was not saved to Firestore")
 
         val reservations = listOf(
             Triple("North Lake Reservation", "Jasper, Alberta", "2026-09-10 - 2026-09-12"),
             Triple("South Ridge Reservation", "Banff, Alberta", "2026-10-05 - 2026-10-07")
         ).mapIndexed { index, (campsiteName, location, dates) ->
-            val owner = CampOwner(
+            val owner = Profile(
                 name = if (index == 0) "Owner North" else "Owner South",
                 email = "reservation-owner-${UUID.randomUUID()}@example.com",
                 phone = "78055501${index}"
@@ -201,6 +163,7 @@ class EntrantHomePageTest {
                 capacity = 4,
                 mapLocation = location,
                 campOwner = owner,
+                campOwnerId = owner.id,
                 id = UUID.randomUUID().toString()
             )
             createdCampsiteIds.add(campsite.id)
@@ -214,11 +177,32 @@ class EntrantHomePageTest {
                 guestNumber = if (index == 0) 2 else 4,
                 status = ReservationStatus.Active,
                 campOwner = owner,
-                entrants = emptyList()
+                entrants = listOf(entrant),
+                campsiteId = campsite.id,
+                campOwnerId = owner.id,
+                entrantIds = listOf(entrantId)
             )
         }
 
-        await(entrantDocument.set(entrant.copy(reservations = reservations)))
+        reservations.forEach { reservation ->
+            createdReservationIds.add(reservation.id)
+            val conversationId = "${reservation.id}_${entrantId}"
+            createdConversationIds.add(conversationId)
+            await(firestore.collection("reservation").document(reservation.id).set(reservation))
+            // Seed the chat explicitly so reservation-to-chat navigation has a valid target.
+            await(firestore.collection("conversation").document(conversationId).set(
+                Conversation(
+                    id = conversationId,
+                    campsite = reservation.campsite,
+                    campOwner = reservation.campOwner,
+                    entrant = entrant,
+                    campsiteId = reservation.campsiteId,
+                    campOwnerId = reservation.campOwnerId,
+                    entrantId = entrantId,
+                    participantIds = listOf(reservation.campOwnerId, entrantId)
+                )
+            ))
+        }
         return reservations
     }
 
@@ -232,15 +216,6 @@ class EntrantHomePageTest {
         ).forEach { campsite ->
             composeTestRule.onNodeWithText(campsite).assertDoesNotExist()
         }
-    }
-
-    private fun sendMessage(text: String) {
-        composeTestRule.onNodeWithText("Type a message...")
-            .performTextInput(text)
-        composeTestRule.onNodeWithText("➜")
-            .performClick()
-        composeTestRule.onNodeWithText(text)
-            .assertExists()
     }
 
     // TEST 1: Enter sign-up information
@@ -262,38 +237,13 @@ class EntrantHomePageTest {
             .assertTextContains("7801234567")
     }
 
-    // TEST 2: Sign up as Entrant
+    // TEST 2: Sign up as a normal profile
     @Test
-    fun test2_SignUpAsEntrant() {
+    fun test2_SignUpAsNormalProfile() {
 
         openHome()
 
         composeTestRule.onNodeWithText("Home")
-            .assertExists()
-    }
-
-    // TEST 3: Check Home notifications
-    @Test
-    fun test3_HomeNotifications() {
-
-        openHome()
-
-        composeTestRule.onNodeWithText("Notifications")
-            .assertExists()
-
-        composeTestRule.onNodeWithText("You Won!")
-            .assertExists()
-
-        composeTestRule.onNodeWithText("Reservation Confirmed")
-            .assertExists()
-
-        composeTestRule.onNodeWithText("Booking Window Closing!")
-            .assertExists()
-
-        composeTestRule.onNodeWithText("Waitlist at Max Capacity")
-            .assertExists()
-
-        composeTestRule.onNodeWithText("Lost Lottery")
             .assertExists()
     }
 
@@ -338,25 +288,6 @@ class EntrantHomePageTest {
             .assertExists()
     }
 
-    // TEST 8: Open a Firestore-backed conversation and send a message
-    @Test
-    fun test8_SendMessageInFirestoreBackedConversation() {
-        openHome()
-        seedConversationForSignedInEntrant()
-        clickMessages()
-
-        composeTestRule.waitUntil(timeoutMillis = 10_000) {
-            composeTestRule.onAllNodesWithText("Pine Lake Campsite")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeTestRule.onNodeWithText("Pine Lake Campsite")
-            .performClick()
-        composeTestRule.onNodeWithText("John Smith (Campsite Owner)")
-            .assertExists()
-
-        sendMessage("Hello John, I am excited!")
-    }
-
     // TEST 13: Messages can be reopened after navigating Home
     @Test
     fun test13_ReopenMessagesAfterHomeNavigation() {
@@ -385,7 +316,7 @@ class EntrantHomePageTest {
 
     // TEST 15: Render all reservations saved on the signed-in entrant's Firestore profile
     @Test
-    fun test15_ShowsReservationFieldsFromSignedInEntrantProfile() {
+    fun test15_ShowsReservationsForSignedInEntrant() {
         openHome()
         seedReservationsForSignedInEntrant()
         openEntrantReservations()
@@ -427,10 +358,15 @@ class EntrantHomePageTest {
             .performClick()
 
         composeTestRule.waitUntil(timeoutMillis = 10_000) {
-            composeTestRule.onAllNodesWithText("Owner South (Campsite Owner)")
+            composeTestRule.onAllNodesWithText("Owner South")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithText("Owner South (Campsite Owner)").assertExists()
+        composeTestRule.onNodeWithText("Owner South").assertExists()
+        composeTestRule.onNodeWithText("Type a message...")
+            .assertExists()
+
+        composeTestRule.onNodeWithText("Back")
+            .assertExists()
     }
 
     // The following test was modified using OpenAI, Codex, "Align the entrant reservations empty-

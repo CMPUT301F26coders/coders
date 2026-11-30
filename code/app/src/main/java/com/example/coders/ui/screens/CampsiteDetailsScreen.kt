@@ -1,17 +1,35 @@
+/**
+ * Shows a campsite's full details and lets entrants join its open lottery waitlists.
+ *
+ * Outstanding issues: None known.
+ */
 
 package com.example.coders.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.coders.Campsite
+import com.example.coders.Lottery
+import com.example.coders.LotteryRepo
+import com.example.coders.LotteryClock
+import com.example.coders.SignedInProfile
+import com.example.coders.UserSession
+import com.example.coders.ViewMode
+import com.example.coders.isRegistrationOpen
+import com.example.coders.waitlistJoinError
+import kotlinx.coroutines.delay
+import com.example.coders.parseMapCoordinates
 
 /**
  * Displays detailed information about a selected campsite.
@@ -27,8 +45,10 @@ import com.example.coders.Campsite
  * The Back button prevents repeated navigation requests,
  * and the layout includes safe screen padding.
  *
- * This composable only handles the user interface and does
- * not perform database operations or modify campsite data.
+ * For entrants, it observes lotteries associated with the campsite and
+ * lets them join the waiting list of lotteries whose registration is currently
+ * open. It shows each waiting list's size, disables joining once the entrant is
+ * already on the list, and hides joining for owners who manage the lottery.
  *
  * @param navController Handles navigation to the previous screen.
  * @param campsite The selected Campsite object containing
@@ -39,26 +59,86 @@ fun CampsiteDetailsScreen(
     navController: NavController,
     campsite: Campsite
 ) {
-    val coordinates = remember(campsite.mapLocation) {
-        val parts = campsite.mapLocation.split(",")
 
-        if (parts.size == 2) {
-            val latitude = parts[0].trim().toDoubleOrNull()
-            val longitude = parts[1].trim().toDoubleOrNull()
+    val signedInProfile by SignedInProfile().rememberSignedInProfile()
 
-            if (
-                latitude != null &&
-                longitude != null &&
-                latitude in -90.0..90.0 &&
-                longitude in -180.0..180.0
-            ) {
-                latitude to longitude
-            } else {
-                null
+    // The following lottery listener and join state were added using OpenAI, Codex, "Implement
+    // US 01.01.06: allow an entrant to join an active lottery from campsite details", 2026-11-27.
+    val lotteryRepo = remember { LotteryRepo() }
+    var campsiteLotteries by remember(campsite.id) {
+        mutableStateOf<List<Lottery>>(emptyList())
+    }
+    var joiningLotteryId by remember(campsite.id) { mutableStateOf<String?>(null) }
+    var joinedLotteryIds by remember(campsite.id) { mutableStateOf(setOf<String>()) }
+    var joinedLotteryId by remember(campsite.id) { mutableStateOf<String?>(null) }
+    var joinError by remember(campsite.id) { mutableStateOf<String?>(null) }
+
+    DisposableEffect(lotteryRepo, campsite.id) {
+        val registration = lotteryRepo.listenForCampsiteLotteries(
+            campsiteId = campsite.id,
+            onUpdate = { lotteries ->
+                campsiteLotteries = lotteries
             }
-        } else {
-            null
+        )
+        onDispose { registration.remove() }
+    }
+
+    // Show only lotteries that entrants can join at this moment.
+    var now by remember {
+        mutableStateOf(LotteryClock.now())
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = LotteryClock.now()
         }
+    }
+
+    val activeLotteries = campsiteLotteries
+        .filter { lottery -> now != null && lottery.isRegistrationOpen(now) }
+        .sortedWith(compareBy<Lottery> { it.registrationEndDate }.thenBy { it.id })
+    val entrantId = signedInProfile?.id.orEmpty()
+    val canJoinLotteries =
+        UserSession.viewMode == ViewMode.ENTRANT &&
+            entrantId.isNotBlank() &&
+            entrantId != campsite.campOwnerId
+
+    // The following join result dialogs were added using OpenAI, Codex, "Implement US 01.01.06:
+    // allow an entrant to join an active lottery from campsite details", 2026-11-27.
+    joinedLotteryId?.let {
+        AlertDialog(
+            onDismissRequest = { joinedLotteryId = null },
+            title = { Text("Joined Lottery") },
+            text = {
+                // The following confirmation text was modified using Anthropic, Claude Code,
+                // "Implement US 01.02.01: allow an entrant to join the waiting list for an
+                // active campsite lottery", 2026-11-27.
+                Text("You have joined the waiting list for ${campsite.name}.")
+            },
+            confirmButton = {
+                TextButton(onClick = { joinedLotteryId = null }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
+    joinError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { joinError = null },
+            title = { Text("Unable to Join Lottery") },
+            text = { Text(error) },
+            confirmButton = {
+                TextButton(onClick = { joinError = null }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
+    val coordinates = remember(campsite.mapLocation) {
+        parseMapCoordinates(campsite.mapLocation)
     }
     // Prevent multiple back navigation requests from this screen.
     var backClicked by remember { mutableStateOf(false) }
@@ -88,31 +168,76 @@ fun CampsiteDetailsScreen(
             Text("Back")
         }
 
-        Button(
-            onClick = {
-                if (!editClicked) {
-                    editClicked = true
-                    navController.navigate("edit_campsite/${campsite.id}")
-                }
-            },
-            enabled = !editClicked
-        ) {
-            Text("Edit Campsite")
-        }
-        Spacer(modifier = Modifier.height(12.dp))
 
-        /**
-         * US 02.06.01: View Booked Dates
-         *
-         * Opens the booked dates calendar for this campsite.
-         * Passes the campsite ID so the correct bookings can be loaded.
-         */
-        Button(
-            onClick = {
-                navController.navigate("booked_dates/${campsite.id}")
+        if(signedInProfile?.id == campsite.campOwnerId) {
+            Button(
+                onClick = {
+                    if (!editClicked) {
+                        editClicked = true
+                        navController.navigate("edit_campsite/${campsite.id}")
+                    }
+                },
+                enabled = !editClicked
+            ) {
+                Text("Edit Campsite")
             }
-        ) {
-            Text("View Booked Dates")
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // The following entrant lottery actions were added using OpenAI, Codex, "Implement
+        // US 01.01.06: allow an entrant to join an active lottery from campsite details", 2026-11-27.
+        // The following waiting-list status, duplicate-join, and lottery-manager handling were
+        // added using Anthropic, Claude Code, "Implement US 01.02.01: allow an entrant to join
+        // the waiting list for an active campsite lottery", 2026-11-27.
+        if (canJoinLotteries) {
+            activeLotteries.forEach { lottery ->
+                val managesLottery =
+                    entrantId == lottery.campOwnerId || entrantId in lottery.participatingOwnerIds
+                if (managesLottery) return@forEach
+
+                val hasJoined =
+                    lottery.id in joinedLotteryIds || entrantId in lottery.waitlistEntrantIds
+                val isJoiningThisLottery = joiningLotteryId == lottery.id
+                val joinBlockedReason = lottery.waitlistJoinError(entrantId, now)
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = {
+                        joiningLotteryId = lottery.id
+                        lotteryRepo.joinWaitlist(lottery.id, entrantId) { error ->
+                            joiningLotteryId = null
+
+                            if (error == null) {
+                                joinedLotteryIds = joinedLotteryIds + lottery.id
+                                joinedLotteryId = lottery.id
+                            } else {
+                                joinError = error.message
+                                    ?: "Unable to join the lottery. Please try again."
+                            }
+                        }
+                    },
+                    enabled = joiningLotteryId == null && !hasJoined && joinBlockedReason == null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("joinWaitlistButton_${lottery.id}")
+                ) {
+                    Text(
+                        when {
+                            isJoiningThisLottery -> "Joining..."
+                            hasJoined -> "On Waiting List"
+                            else -> "Join Lottery"
+                        }
+                    )
+                }
+
+                Text(
+                    text = "Registration: ${lottery.registrationStartDate} " +
+                        "${lottery.registrationStartTime} to " +
+                        "${lottery.registrationEndDate} ${lottery.registrationEndTime}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
 
 
@@ -189,6 +314,25 @@ fun CampsiteDetailsScreen(
             }
         }
 
+        Row(
+            modifier = Modifier
+        ){
+            Button(
+                onClick = {
+                    navController.navigate("campsite_ratings/${campsite.id}")
+                }
+            ) {
+                Text("View all ratings")
+            }
+            Button(
+                onClick = {
+                    navController.navigate("campsite_reviews/${campsite.id}")
+                }
+            ) {
+                Text("View all reviews")
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
 
@@ -261,6 +405,31 @@ fun CampsiteDetailsScreen(
                         Text("• $tag")
                     }
                 }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // QR Code
+        Card(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "Campsite QR Code",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                CampsiteQrCodeImage(
+                    campsite = campsite,
+                    size = 160.dp
+                )
             }
         }
     }

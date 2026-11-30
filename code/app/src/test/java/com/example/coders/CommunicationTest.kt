@@ -57,7 +57,7 @@ class CommunicationTest {
      */
     @Test
     fun message_storesSenderAndContent() {
-        val entrant = Entrant("Alice", "alice@test.com", "123", emptyList(), emptyList())
+        val entrant = Profile("Alice", "alice@test.com", "123", emptyList(), emptyList())
         val message = Message(
             sender = entrant,
             content = "What time is check-in?",
@@ -66,6 +66,13 @@ class CommunicationTest {
 
         assertEquals("Alice", message.sender.name)
         assertEquals("What time is check-in?", message.content)
+        assertEquals(entrant.id, message.senderId)
+        assertEquals(entrant.name, message.senderName)
+        assertEquals(entrant.email, message.senderEmail)
+        assertEquals(entrant.phone, message.senderPhone)
+        assertEquals(entrant.type, message.senderType)
+        assertEquals("2026-10-26 10:00 AM", message.date)
+        assertEquals(entrant, message.sender)
     }
 
     /**
@@ -80,21 +87,30 @@ class CommunicationTest {
      */
     @Test
     fun conversation_storesMessagesAndCampOwnerAndEntrant() {
-        val owner = CampOwner("Bob", "bob@test.com", "123", emptyList(), emptyList(), emptyList(), emptyList())
-        val entrant = Entrant("Alice", "alice@test.com", "456", emptyList(), emptyList())
+        val owner = Profile("Bob", "bob@test.com", "123", emptyList(), emptyList(), emptyList(), emptyList())
+        val entrant = Profile("Alice", "alice@test.com", "456", emptyList(), emptyList())
         val message = Message(entrant, "Hello!", "2026-10-26")
+        val campsite = Campsite(name = "Pine Lake")
 
         val chat = Conversation(
             messages = listOf(message),
             campOwner = owner,
             entrant = entrant,
-            campsite = Campsite(name = "Pine Lake")
+            campsite = campsite,
+            campOwnerId = owner.id,
+            entrantId = entrant.id,
+            campsiteId = campsite.id,
+            participantIds = listOf(owner.id, entrant.id)
         )
 
         assertEquals("Bob", chat.campOwner.name)
         assertEquals("Alice", chat.entrant.name)
         assertEquals(1, chat.messages.size)
         assertEquals("Hello!", chat.messages[0].content)
+        assertEquals(owner.id, chat.campOwnerId)
+        assertEquals(entrant.id, chat.entrantId)
+        assertEquals(campsite.id, chat.campsiteId)
+        assertEquals(listOf(owner.id, entrant.id), chat.participantIds)
     }
 
     /**
@@ -107,7 +123,7 @@ class CommunicationTest {
      * This helps ensure each notification can be identified separately.
      */
     @Test
-    fun notification_ids_autoIncrementOnCreation() {
+    fun notification_idsAreUniqueAndNonEmpty() {
         val notification1 = Notification(
             title = "Lottery Won!",
             content = "You won the campsite lottery.",
@@ -133,9 +149,9 @@ class CommunicationTest {
      * This helps ensure each conversation can be identified individually.
      */
     @Test
-    fun conversation_ids_autoIncrementOnCreation() {
-        val owner = CampOwner("Bob", "bob@test.com", "123", emptyList(), emptyList(), emptyList(), emptyList())
-        val entrant = Entrant("Alice", "alice@test.com", "456", emptyList(), emptyList())
+    fun conversation_idsAreUniqueAndNonEmpty() {
+        val owner = Profile("Bob", "bob@test.com", "123", emptyList(), emptyList(), emptyList(), emptyList())
+        val entrant = Profile("Alice", "alice@test.com", "456", emptyList(), emptyList())
         val message = Message(entrant, "Hello!", "2026-10-26")
 
         val chat = Conversation(
@@ -145,8 +161,8 @@ class CommunicationTest {
             campsite = Campsite(name = "Pine Lake")
         )
 
-        val owner2 = CampOwner("Bob", "bob@test.com", "123", emptyList(), emptyList(), emptyList(), emptyList())
-        val entrant2 = Entrant("Alice", "alice@test.com", "456", emptyList(), emptyList())
+        val owner2 = Profile("Bob", "bob@test.com", "123", emptyList(), emptyList(), emptyList(), emptyList())
+        val entrant2 = Profile("Alice", "alice@test.com", "456", emptyList(), emptyList())
         val message2 = Message(entrant, "Hello!", "2026-10-26")
 
         val chat2 = Conversation(

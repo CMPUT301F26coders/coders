@@ -1,4 +1,3 @@
-/** Provides the entrant's live Pending and Active reservation management screen. */
 package com.example.coders.ui.screens
 
 import androidx.compose.foundation.layout.*
@@ -7,15 +6,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.example.coders.Entrant
 import com.example.coders.ProfileRepo
 import com.example.coders.ReservationStatus
 import com.example.coders.SignedInProfile
@@ -24,10 +24,13 @@ import com.example.coders.ReservationRepo
 import com.example.coders.Campsite
 import com.example.coders.CampsiteRepo
 import com.example.coders.Profile
+import com.example.coders.Notification
+import com.example.coders.confirmationError
+import com.example.coders.confirmedWithRulesAcknowledgement
+import com.example.coders.rulesAndPolicies
+import java.time.LocalDateTime
+import com.example.coders.ConversationRepo
 
-// The following enum was added using OpenAI, Codex, "Implement US 01.04.03: add Pending and
-// Active reservation tabs for entrant lottery offers", 2026-11-06.
-/** Identifies each reservation status that can be displayed on this screen. */
 private enum class EntrantReservationTab(
     val label: String,
     val status: ReservationStatus
@@ -36,17 +39,6 @@ private enum class EntrantReservationTab(
     Active("Active", ReservationStatus.Active)
 }
 
-// The following composable was modified using OpenAI, Codex, "Implement US 01.04.03: add Pending
-// and Active reservation tabs plus accept and confirmed-decline lottery-offer actions", 2026-11-06.
-/**
- * Displays the signed-in entrant's lottery offers and active reservations.
- *
- * Pending lottery offers can be accepted or declined. Accepting makes the reservation active;
- * declining it requires confirmation and changes its status to rejected. Active reservations can
- * still be cancelled after confirmation.
- *
- * @param navController Handles navigation to the map, chat, and previous screens.
- */
 @Composable
 fun EntrantReservationsScreen(navController: NavController) {
 
@@ -60,11 +52,13 @@ fun EntrantReservationsScreen(navController: NavController) {
     var reservationToDecline by remember { mutableStateOf<Reservation?>(null) }
     var isUpdatingOffer by remember { mutableStateOf(false) }
     var offerUpdateError by remember { mutableStateOf<String?>(null) }
+    // IDs of pending reservations whose rules and policies box is checked (US 02.11.01).
+    var rulesAcceptedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val profileRepo = remember { ProfileRepo() }
 
     val profile by SignedInProfile().rememberSignedInProfile()
-    val entrant = profile as? Entrant
+    val entrantId = profile?.id
 
     val campsiteRepo = remember { CampsiteRepo() }
     val reservationRepo = remember { ReservationRepo() }
@@ -78,43 +72,20 @@ fun EntrantReservationsScreen(navController: NavController) {
         mutableStateOf<Map<String, Profile>>(emptyMap())
     }
 
-    var reservations by remember(entrant?.id) {
+    var reservations by remember(entrantId) {
         mutableStateOf<List<Reservation>>(emptyList())
     }
 
-    var isLoading by remember(entrant?.id) {
+    var isLoading by remember(entrantId) {
         mutableStateOf(true)
     }
 
 
-    DisposableEffect(reservations, profileRepo) {
-        var disposed = false
+    DisposableEffect(entrantId, reservationRepo) {
 
-        campOwners = emptyMap()
-
-        reservations.map { it.campOwnerId }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .forEach { ownerId ->
-
-                profileRepo.getProfileById(ownerId) { owner, _ ->
-                    if (!disposed && owner != null) {
-                        campOwners = campOwners + (ownerId to owner)
-                    }
-                }
-            }
-
-        onDispose {
-            disposed = true
-        }
-    }
-
-    // Listen for reservations associated with the signed-in entrant
-    DisposableEffect(entrant?.id, reservationRepo) {
-
-        val listener = entrant?.id?.let { entrantId ->
+        val listener = entrantId?.let { id ->
             reservationRepo.listenForEntrantReservations(
-                entrantId = entrantId,
+                entrantId = id,
 
                 onUpdate = { updatedReservations ->
                     reservations = updatedReservations
@@ -166,6 +137,27 @@ fun EntrantReservationsScreen(navController: NavController) {
         }
     }
 
+    DisposableEffect(reservations, profileRepo) {
+        var disposed = false
+
+        campOwners = emptyMap()
+
+        reservations.map { it.campOwnerId }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { ownerId ->
+                profileRepo.getProfileById(ownerId) { owner, _ ->
+                    if (!disposed && owner != null) {
+                        campOwners = campOwners + (ownerId to owner)
+                    }
+                }
+            }
+
+        onDispose {
+            disposed = true
+        }
+    }
+
     val visibleReservations = reservations.filter { it.status == selectedTab.status }
 
     /** Resolves a reservation's campsite name from the campsite document loaded by ID. */
@@ -184,33 +176,117 @@ fun EntrantReservationsScreen(navController: NavController) {
         status: ReservationStatus,
         onComplete: (Exception?) -> Unit
     ) {
-        val currentEntrant = entrant
-        if (currentEntrant == null) {
-            onComplete(IllegalStateException("An entrant profile is required to update a reservation."))
+        if (entrantId == null || entrantId !in reservation.entrantIds) {
+            onComplete(
+                IllegalStateException("You do not own this reservation.")
+            )
             return
         }
 
-        if (currentEntrant.reservations.none { it.id == reservation.id }) {
-            onComplete(IllegalStateException("Reservation was not found in the entrant profile."))
+        val currentEntrant = profile
+
+        if (currentEntrant != null) {
+            val updatedEntrant = currentEntrant.copy(
+                reservations = currentEntrant.reservations.map {
+                    if (it.id == reservation.id) {
+                        it.copy(status = status)
+                    } else {
+                        it
+                    }
+                }
+            )
+
+            profileRepo.updateProfile(
+                currentEntrant,
+                updatedEntrant
+            ) { profileError ->
+                if (profileError != null) {
+                    onComplete(profileError)
+                    return@updateProfile
+                }
+
+                val confirmation = if (status == ReservationStatus.Cancelled) {
+                    Notification(
+                        title = "Cancellation Confirmed",
+                        content = "Your reservation at ${campsiteName(reservation)} for ${reservation.dates} has been cancelled.",
+                        date = java.time.LocalDate.now().toString(),
+                        id = java.util.UUID.nameUUIDFromBytes(
+                            "cancellation:${reservation.id}:${currentEntrant.id}".toByteArray()
+                        ).toString(),
+                        recipientId = currentEntrant.id
+                    )
+                } else {
+                    null
+                }
+                reservationRepo.updateReservationStatus(
+                    reservationId = reservation.id,
+                    status = status,
+                    notification = confirmation,
+                    onComplete = onComplete
+                )
+            }
+        } else {
+            reservationRepo.updateReservationStatus(
+                reservation.id,
+                status,
+                onComplete = onComplete
+            )
+        }
+    }
+
+    // The following function was added using Anthropic, Claude Code, "Implement US 02.11.01:
+    // require entrants to acknowledge campsite rules and policies before confirming a
+    // reservation", 2026-11-28.
+    /**
+     * Confirms a pending reservation with the entrant's rules and policies acknowledgement,
+     * saving it to both the entrant profile and the reservation document.
+     *
+     * @param reservation Pending reservation being confirmed.
+     * @param onComplete Receives `null` when both updates succeed, or the first error.
+     */
+    fun confirmReservation(
+        reservation: Reservation,
+        onComplete: (Exception?) -> Unit
+    ) {
+        val rulesAccepted = reservation.id in rulesAcceptedIds
+        reservation.confirmationError(entrantId.orEmpty(), rulesAccepted)?.let { message ->
+            onComplete(IllegalStateException(message))
+            return
+        }
+
+        val acknowledgedAt = LocalDateTime.now()
+        val saveReservation = {
+            reservationRepo.confirmReservation(
+                reservation = reservation,
+                entrantId = entrantId.orEmpty(),
+                rulesAccepted = rulesAccepted,
+                acknowledgedAt = acknowledgedAt,
+                campsiteName = campsiteName(reservation),
+                onComplete = onComplete
+            )
+        }
+
+        val currentEntrant = profile
+        if (currentEntrant == null) {
+            saveReservation()
             return
         }
 
         val updatedEntrant = currentEntrant.copy(
             reservations = currentEntrant.reservations.map {
-                if (it.id == reservation.id) it.copy(status = status) else it
+                if (it.id == reservation.id) {
+                    it.confirmedWithRulesAcknowledgement(acknowledgedAt)
+                } else {
+                    it
+                }
             }
         )
-
-        // Keep the entrant's profile history and the reservation document in sync. The active
-        // screen is driven by the reservation document; the profile retains the entrant-facing
-        // reservation history required by the user story.
         profileRepo.updateProfile(currentEntrant, updatedEntrant) { profileError ->
             if (profileError != null) {
                 onComplete(profileError)
-                return@updateProfile
+            } else {
+                saveReservation()
             }
-
-            reservationRepo.updateReservationStatus(reservation.id, status, onComplete)
         }
     }
 
@@ -269,12 +345,8 @@ fun EntrantReservationsScreen(navController: NavController) {
         Spacer(modifier = Modifier.height(20.dp))
 
         when {
-            profile == null || (entrant != null && isLoading) -> {
+            profile == null || isLoading -> {
                 CircularProgressIndicator()
-            }
-
-            entrant == null -> {
-                Text("Reservations are available to entrant profiles only.")
             }
 
             visibleReservations.isEmpty() -> {
@@ -301,6 +373,35 @@ fun EntrantReservationsScreen(navController: NavController) {
                         Text("Location", fontWeight = FontWeight.Bold)
                         Text(campsite?.location ?: "Loading...")
 
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedButton(
+                            onClick = {
+                                navController.navigate("reservationmap/${summary.campsiteId}")
+                            },
+                            enabled = summary.campsiteId.isNotBlank(),
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.End)
+                        ) {
+                            Text("View on Map")
+                        }
+
+                        if (
+                            summary.status == ReservationStatus.Pending &&
+                            summary.lotteryId.isNotBlank()
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    navController.navigate(
+                                        "lotteryavailabledates/${android.net.Uri.encode(summary.lotteryId)}"
+                                    )
+                                },
+                                modifier = Modifier.align(androidx.compose.ui.Alignment.End)
+                            ) {
+
+                                Text("Change Campsite or Dates")
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(20.dp))
 
                         Text("Dates", fontWeight = FontWeight.Bold)
@@ -314,17 +415,62 @@ fun EntrantReservationsScreen(navController: NavController) {
                         Spacer(modifier = Modifier.height(20.dp))
 
                         if (summary.status == ReservationStatus.Pending) {
+                            // The following rules and policies section, checkbox, and Confirm
+                            // Reservation gating were added using Anthropic, Claude Code,
+                            // "Implement US 02.11.01: require entrants to acknowledge campsite
+                            // rules and policies before confirming a reservation", 2026-11-28.
+                            val rules = campsite?.rulesAndPolicies().orEmpty()
+                            val rulesAccepted = summary.id in rulesAcceptedIds
+
+                            Text("Campsite Rules & Policies", fontWeight = FontWeight.Bold)
+                            Text(
+                                when {
+                                    campsite == null -> "Loading..."
+                                    rules.isNotBlank() -> rules
+                                    else -> "This campsite has not listed additional rules. " +
+                                            "The app's Policies & Guidelines still apply."
+                                }
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Checkbox(
+                                    checked = rulesAccepted,
+                                    enabled = !isUpdatingOffer && campsite != null,
+                                    onCheckedChange = { checked ->
+                                        rulesAcceptedIds = if (checked) {
+                                            rulesAcceptedIds + summary.id
+                                        } else {
+                                            rulesAcceptedIds - summary.id
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .testTag("rulesCheckbox")
+                                        .semantics {
+                                            contentDescription =
+                                                "Agree to rules for ${campsiteName(summary)}"
+                                        }
+                                )
+                                Text("I have read and agree to the campsite rules and policies")
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
                             Button(
-                                enabled = !isUpdatingOffer,
+                                enabled = !isUpdatingOffer && rulesAccepted,
                                 onClick = {
                                     offerUpdateError = null
                                     isUpdatingOffer = true
-                                    updateReservationStatus(
+                                    confirmReservation(
                                         reservation = summary,
-                                        status = ReservationStatus.Active,
                                         onComplete = { error ->
                                             isUpdatingOffer = false
                                             if (error == null) {
+                                                rulesAcceptedIds = rulesAcceptedIds - summary.id
                                                 selectedTab = EntrantReservationTab.Active
                                             } else {
                                                 offerUpdateError =
@@ -337,10 +483,10 @@ fun EntrantReservationsScreen(navController: NavController) {
                                     .fillMaxWidth()
                                     .semantics {
                                         contentDescription =
-                                            "Accept offer for ${campsiteName(summary)}"
+                                            "Confirm reservation for ${campsiteName(summary)}"
                                     }
                             ) {
-                                Text(if (isUpdatingOffer) "Accepting…" else "Accept Offer")
+                                Text(if (isUpdatingOffer) "Confirming…" else "Confirm Reservation")
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
@@ -404,7 +550,6 @@ fun EntrantReservationsScreen(navController: NavController) {
         ) {
             Text("Past Reservations", fontWeight = FontWeight.Bold)
         }
-        Spacer(modifier = Modifier.height(24.dp))
     }
 
 // The following AlertDialog is from OpenAI, Codex, "in my [EntrantReservationsScreen.kt](code/app/src/main/java/com/example/coders/ui/screens/EntrantReservationsScreen.kt) I've already added the cancel reservation feature to each card. I need you to create the AlertDialog; confirmation updates that reservation in entrant.reservations to cancelled through ProfileRepo.updateProfile(...). Then Remove it from the active display after saving. This should go after the main Column in [EntrantReservationsScreen.kt](code/app/src/main/java/com/example/coders/ui/screens/EntrantReservationsScreen.kt)"
@@ -418,7 +563,7 @@ fun EntrantReservationsScreen(navController: NavController) {
                 Column {
                     Text(
                         "Cancel your reservation for ${campsiteName(reservation)}? " +
-                            "This action cannot be undone."
+                                "This action cannot be undone."
                     )
 
                     cancellationError?.let { error ->
@@ -472,7 +617,7 @@ fun EntrantReservationsScreen(navController: NavController) {
                 Column {
                     Text(
                         "Decline your reservation offer for ${campsiteName(reservation)}? " +
-                            "This action cannot be undone."
+                                "This action cannot be undone."
                     )
 
                     offerUpdateError?.let { error ->
@@ -516,3 +661,4 @@ fun EntrantReservationsScreen(navController: NavController) {
         )
     }
 }
+

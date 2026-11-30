@@ -1,9 +1,7 @@
-/*
- * Purpose/Role:
- * UI layer displays a filtered list of past reservations
+/**
+ * Lists an entrant's past reservations with options to rate, review, and view on a map.
  *
- * Outstanding Issues:
- * - The "CSV" download button is a placeholder (the asCsv helper functions exist but dont have a file exporter).
+ * Outstanding issues: None known.
  */
 
 package com.example.coders.ui.screens
@@ -39,34 +37,94 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.coders.Campsite
 import com.example.coders.CampsiteRepo
-import com.example.coders.Entrant
+import com.example.coders.Profile
 import com.example.coders.Reservation
 import com.example.coders.ReservationStatus
 import com.example.coders.SignedInProfile
+import com.example.coders.ReservationRating
+import com.example.coders.ReservationRatingRepo
+import com.example.coders.ReservationRepo
+import android.util.Log
 
-
-//The code for filtering past reservations is from Google, Gemini, "How can I make sure this code only displays past reservations and not all reservations"
-//2026-11-06
 
 /**
- * displays a list of past reservations for entrant
+ * Displays the past reservations of an entrant.
  *
+ * Retrieves reservations and campsite information from Firebase
+ * and displays reservations with a Past status.
  *
- * @param navController used to navigate between screens
- * @param testEntrant Entrant profile for mock data
+ * Allows entrants to rate campsites, write reviews, export
+ * reservation information as a CSV file, and view campsites on a map.
+ *
+ * Removes reservation listeners and closes the campsite repository
+ * when they are no longer needed.
+ *
+ * @param navController Used to navigate between screens.
+ * @param testEntrant Optional entrant profile used to provide mock data for testing.
  */
 @Composable
 fun EntrantPastReservationsScreen(
     navController: NavController,
-    testEntrant: Entrant? = null
+    testEntrant: Profile? = null
 ) {
     val profile by SignedInProfile().rememberSignedInProfile()
-    val entrant = testEntrant ?: (profile as? Entrant)
-    val pastReservations = entrant?.reservations.orEmpty().filter {
-        it.status == ReservationStatus.Past
+    val entrantId = testEntrant?.id ?: profile?.id
+
+    val reservationRepo = remember { ReservationRepo() }
+
+    var reservations by remember(entrantId) {
+        mutableStateOf<List<Reservation>>(emptyList())
     }
+
+    var isLoading by remember(entrantId) {
+        mutableStateOf(true)
+    }
+
+    DisposableEffect(entrantId, reservationRepo) {
+        Log.d("PastReservations", "Profile ID: $entrantId")
+        Log.d("PastReservations", "Profile type: ${profile?.type}")
+
+        val listener = entrantId?.let { id ->
+            reservationRepo.listenForEntrantReservations(
+                entrantId = id,
+
+                onUpdate = { updatedReservations ->
+                    reservations = updatedReservations
+                    isLoading = false
+
+                    Log.d(
+                        "PastReservations",
+                        "Total reservations: ${updatedReservations.size}"
+                    )
+
+                    updatedReservations.forEach {
+                        Log.d(
+                            "PastReservations",
+                            "ID: ${it.id}, Status: ${it.status}"
+                        )
+                    }
+                },
+
+                onError = { error ->
+                    isLoading = false
+                    Log.e("PastReservations", "Query failed", error)
+                }
+            )
+        }
+
+        onDispose {
+            listener?.remove()
+        }
+    }
+
+    val pastReservations = (testEntrant?.reservations ?: reservations)
+        .filter { it.status == ReservationStatus.Past }
+
     val campsiteRepo = remember { CampsiteRepo() }
     var campsites by remember { mutableStateOf<Map<String, Campsite>>(emptyMap()) }
+
+    val ratingRepo = remember { ReservationRatingRepo() }
+
 
     DisposableEffect(pastReservations, campsiteRepo) {
         var disposed = false
@@ -90,6 +148,7 @@ fun EntrantPastReservationsScreen(
         onDispose { campsiteRepo.close() }
     }
 
+    var backClicked by remember {mutableStateOf(false)}
     val context = LocalContext.current
     var reservationToExport by remember { mutableStateOf<Reservation?>(null) }
     val csvExportLauncher = rememberLauncherForActivityResult(
@@ -97,15 +156,42 @@ fun EntrantPastReservationsScreen(
     ) { uri ->
         val reservation = reservationToExport
         reservationToExport = null
+
         if (uri != null && reservation != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
-                    it.write(reservation.asCsv(campsites[reservation.campsiteId]))
-                } ?: error("Unable to open the selected file.")
-            }.onSuccess {
-                Toast.makeText(context, "Reservation CSV exported", Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Toast.makeText(context, "Unable to export reservation CSV", Toast.LENGTH_SHORT).show()
+            ratingRepo.getRatingByReservation(reservation.id) { rating, error ->
+                if (error == null) {
+                    runCatching {
+                        context.contentResolver
+                            .openOutputStream(uri)
+                            ?.bufferedWriter()
+                            ?.use {
+                                it.write(
+                                    reservation.asCsv(
+                                        campsites[reservation.campsiteId],
+                                        rating
+                                    )
+                                )
+                            } ?: error("Unable to open the selected file.")
+                    }.onSuccess {
+                        Toast.makeText(
+                            context,
+                            "Reservation CSV exported",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }.onFailure {
+                        Toast.makeText(
+                            context,
+                            "Unable to export reservation CSV",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Unable to retrieve rating",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
@@ -120,7 +206,12 @@ fun EntrantPastReservationsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            IconButton(onClick = { navController.popBackStack() }) {
+            IconButton(onClick = {
+                if (!backClicked) {
+                    backClicked = true
+                    navController.popBackStack()
+                }
+            }) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Back")
             }
 
@@ -158,9 +249,19 @@ fun EntrantPastReservationsScreen(
                         onRate = {
                             navController.navigate("rate_campsite/${Uri.encode(reservation.id)}")
                         },
+                        onReview = {
+                            navController.navigate("review_campsite/${Uri.encode(reservation.id)}")
+                        },
                         onExportCsv = {
                             reservationToExport = reservation
                             csvExportLauncher.launch("reservation-${reservation.id}.csv")
+                        },
+                        onViewOnMap = {
+                            if (reservation.campsiteId.isNotBlank()) {
+                                navController.navigate(
+                                    "reservationmap/${Uri.encode(reservation.campsiteId)}"
+                                )
+                            }
                         }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -181,21 +282,27 @@ fun EntrantPastReservationsScreen(
 }
 
 /**
- * Renders a summary card for a single past reservation.
+ * Displays a summary card for an individual past reservation.
  *
- * This card displays the campsite's name, location, and guest count, alongside
- * interactive buttons for rating the campsite and downloading the reservation details as a CSV.
+ * Shows the campsite name, location, and number of guests.
+ * Provides buttons to rate, review, export the reservation
+ * as a CSV file, and view the campsite on a map.
  *
- * @param campsiteName name of reserved campsite
- * @param location location of campsite
- * @param guests number of guests in the reservatoin
+ * @param reservation The past reservation to display.
+ * @param campsite The campsite associated with the reservation, or null if unavailable.
+ * @param onRate Called when the rating button is pressed.
+ * @param onReview Called when the review button is pressed.
+ * @param onExportCsv Called when the CSV export button is pressed.
+ * @param onViewOnMap Called when the View on Map button is pressed.
  */
 @Composable
 fun PastReservationCard(
     reservation: Reservation,
     campsite: Campsite?,
     onRate: () -> Unit,
-    onExportCsv: () -> Unit
+    onReview: () -> Unit,
+    onExportCsv: () -> Unit,
+    onViewOnMap: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -238,13 +345,28 @@ fun PastReservationCard(
             }
 
             Column(horizontalAlignment = Alignment.End) {
-                Button(
-                    onClick = onRate,
-                    modifier = Modifier.height(28.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
-                ) {
-                    Text("Rate", fontSize = 10.sp, color = Color.White)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+
+                    Button(
+                        onClick = onRate,
+                        modifier = Modifier.height(28.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
+                    ) {
+                        Text("Rate", fontSize = 10.sp, color = Color.White)
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Button(
+                        onClick = onReview,
+                        modifier = Modifier.height(28.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.DarkGray)
+                    ) {
+                        Text("Review", fontSize = 10.sp, color = Color.White)
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -258,6 +380,16 @@ fun PastReservationCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("CSV", fontSize = 10.sp)
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = onViewOnMap,
+                    enabled = reservation.campsiteId.isNotBlank(),
+                    modifier = Modifier.height(28.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text("View on Map", fontSize = 10.sp)
+                }
             }
         }
     }
@@ -267,12 +399,22 @@ fun PastReservationCard(
 //Functions for CSVs created by Google, Gemini "How do i convert a Reservation object into a CSV format" 2026-11-05
 
 /**
- * converts reservation and its details into formatted csv string
+ * Converts a reservation and its associated information into CSV format.
  *
- * @param campsite Campsite associated with this reservation.
- * @return string formatted as a standard CSV
+ * Includes the reservation ID, campsite ID, campsite name,
+ * location, reservation dates, number of guests, status, and rating.
+ *
+ * Missing campsite information or ratings are stored as empty values.
+ *
+ * @receiver The reservation being converted into CSV format.
+ * @param campsite The campsite associated with the reservation.
+ * @param rating The rating associated with the reservation.
+ * @return A formatted CSV string containing a header and reservation record.
  */
-private fun Reservation.asCsv(campsite: Campsite?): String = buildString {
+fun Reservation.asCsv(
+    campsite: Campsite?,
+    rating: ReservationRating?
+): String = buildString {
     appendLine("reservation_id,campsite_id,campsite_name,location,dates,guests,status,rating")
     appendCsvValue(id)
     append(',')
@@ -288,18 +430,19 @@ private fun Reservation.asCsv(campsite: Campsite?): String = buildString {
     append(',')
     appendCsvValue(status.name)
     append(',')
-    appendCsvValue(rating?.toString().orEmpty())
+    appendCsvValue(rating?.score?.toString().orEmpty())
     appendLine()
 }
 
 //Functions for CSVs created by Google, Gemini "How do i convert a Reservation object into a CSV format" 2026-11-05
 /**
- * Safely appends a string value for CSV export
+ * Appends a string value in CSV format.
  *
- * Wraps the text in double quotes
-
+ * Wraps the value in double quotes and escapes existing
+ * double quotes to maintain valid CSV formatting.
  *
- * @param value The string to be appended
+ * @receiver The StringBuilder used to construct the CSV.
+ * @param value The string value to append.
  */
 private fun StringBuilder.appendCsvValue(value: String) {
     append('"')

@@ -4,8 +4,7 @@
  * Displays role-specific navigation options
  * for managing campsites, bookings, and reservations.
  *
- * Outstanding issues: Entrant waitlist navigation is currently
- * commented out cuz its not implemented.
+ * Outstanding issues: None known.
  */
 
 package com.example.coders.ui.screens
@@ -15,9 +14,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +42,7 @@ import com.example.coders.ViewMode
 fun MyStuffScreen(navController: NavController) {
 
 
-    val isOwner = (UserSession.viewMode == ViewMode.CAMP_OWNER)
+
     Scaffold(
         bottomBar = {
             AppBottomBar(navController = navController)
@@ -66,10 +68,13 @@ fun MyStuffScreen(navController: NavController) {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = if (isOwner) {
-                    "Manage your campsites and reservations"
-                } else {
-                    "Manage your bookings, waitlists and reservations"
+                text = when (UserSession.viewMode) {
+                    ViewMode.CAMP_OWNER ->
+                        "Manage your campsites and reservations"
+                    ViewMode.ENTRANT ->
+                        "Manage your bookings, waitlists and reservations"
+                    ViewMode.ADMIN ->
+                        "View message and notification logs"
                 },
                 fontSize = 15.sp
             )
@@ -77,68 +82,104 @@ fun MyStuffScreen(navController: NavController) {
             Spacer(modifier = Modifier.height(30.dp))
 
 
-            if (isOwner) {
+            when (UserSession.viewMode) {
+                ViewMode.CAMP_OWNER -> {
 
-                // CAMPSITE OWNER BUTTONS
+                    // CAMPSITE OWNER BUTTONS
 
-                MyStuffMenuButton(
-                    title = "My Campsites",
-                    subtitle = "View and manage",
-                    icon = Icons.Default.Landscape,
-                    onClick = {
-                        navController.navigate("ownercampsites")
-                    }
-                )
+                    MyStuffMenuButton(
+                        title = "My Campsites",
+                        subtitle = "View and manage",
+                        icon = Icons.Default.Landscape,
+                        onClick = {
+                            navController.navigate("ownercampsites")
+                        }
+                    )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                MyStuffMenuButton(
-                    title = "Reservations",
-                    subtitle = "View and manage",
-                    icon = Icons.Default.Event,
-                    onClick = {
-                        navController.navigate("ownerreservations")
-                    }
-                )
+                    MyStuffMenuButton(
+                        title = "Reservations",
+                        subtitle = "View and manage",
+                        icon = Icons.Default.Event,
+                        onClick = {
+                            navController.navigate("ownerreservations")
+                        }
+                    )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                MyStuffMenuButton(
-                    title = "My Lotteries",
-                    subtitle = "View and manage lotteries",
-                    icon = Icons.Default.Event,
-                    onClick = {
-                        navController.navigate("ownerlotteries")
-                    }
-                )
+                    MyStuffMenuButton(
+                        title = "My Lotteries",
+                        subtitle = "View lotteries and message waitlisted entrants",
+                        icon = Icons.Default.Event,
+                        onClick = {
+                            navController.navigate("ownerlotteries")
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    MyStuffMenuButton(
+                        title = "Sent Notifications",
+                        subtitle = "View notifications sent to entrants",
+                        icon = Icons.Default.Notifications,
+                        onClick = {
+                            navController.navigate("ownerSentNotifications")
+                        }
+                    )
+                }
+
+                ViewMode.ENTRANT -> {
+
+                    // ENTRANT BUTTONS
+
+                    MyStuffMenuButton(
+                        title = "My Bookings",
+                        subtitle = "View and manage",
+                        icon = Icons.Default.Landscape,
+                        onClick = {
+                            navController.navigate("entrantreservations")
+                        }
+                    )
+
+                    // The following Waitlists button was enabled using Anthropic, Claude Code,
+                    // "Implement US 01.02.01: allow an entrant to join the waiting list for an
+                    // active campsite lottery", 2026-11-27.
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    MyStuffMenuButton(
+                        title = "Waitlists",
+                        subtitle = "Lotteries you've joined",
+                        icon = Icons.Default.List,
+                        onClick = {
+                            navController.navigate("waitlists")
+                        }
+                    )
+                }
+                ViewMode.ADMIN -> {
+                    MyStuffMenuButton(
+                        title = "Message logs",
+                        subtitle = "View",
+                        icon = Icons.Default.ChatBubble,
+                        onClick = {
+                            navController.navigate("messagelogs")
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    MyStuffMenuButton(
+                        title = "Notification Logs",
+                        subtitle = "View",
+                        icon = Icons.Default.Notifications,
+                        onClick = {
+                            navController.navigate("notificationlogs")
+                        }
+                    )
 
 
-            } else {
-
-                // ENTRANT BUTTONS
-
-                MyStuffMenuButton(
-                    title = "My Bookings",
-                    subtitle = "View and manage",
-                    icon = Icons.Default.Landscape,
-                    onClick = {
-                        navController.navigate("entrantreservations")
-                    }
-                )
-
-                //Spacer(modifier = Modifier.height(20.dp))
-
-                /*MyStuffMenuButton(
-                    title = "Waitlists",
-                    subtitle = "Active lotteries",
-                    icon = Icons.Default.List,
-                    onClick = {
-                        navController.navigate("waitlists")
-                    }
-                )*/
-
-                //Spacer(modifier = Modifier.height(20.dp))
-
+                }
             }
         }
     }
