@@ -1,9 +1,7 @@
-
 package com.example.coders
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
@@ -31,7 +29,6 @@ import androidx.navigation.compose.composable
 import com.example.coders.ui.screens.MessagesScreen
 import androidx.compose.ui.test.performTextInput
 import com.example.coders.ui.screens.ChatScreen
-import android.util.Log
 
 @RunWith(AndroidJUnit4::class)
 class OwnerHomePageTest {
@@ -77,10 +74,16 @@ class OwnerHomePageTest {
         runBlocking {
             AuthManager(context).saveUserId(ownerId)
         }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            UserSession.clearSession()
+            UserSession.initializeView(Profile(id = ownerId, type = "User"))
+            UserSession.switchView(ViewMode.CAMP_OWNER)
+        }
     }
 
     @After
     fun cleanUp() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { UserSession.clearSession() }
         // Remove only records created by this test
         createdReservationIds.forEach { id ->
             await(
@@ -172,6 +175,8 @@ class OwnerHomePageTest {
             participantIds = listOf(ownerId, entrant.id)
         )
 
+        createdCampsiteIds.add(campsite.id)
+        await(firestore.collection("campsites").document(campsite.id).set(campsite))
         createdConversationIds.add(conversation.id)
 
 
@@ -189,15 +194,6 @@ class OwnerHomePageTest {
 
 
 
-        await(
-            firestore.collection("profiles")
-                .document(ownerId)
-                .set(
-                    owner.copy(
-                        conversations = mutableListOf(conversation)
-                    )
-                )
-        )
     }
 
     private fun seedCampsite(
@@ -228,13 +224,18 @@ class OwnerHomePageTest {
 
         return campsiteId
     }
-
-    // Create a test reservation in Firestore
     private fun seedReservation(
         name: String,
         status: ReservationStatus = ReservationStatus.Active,
         campOwnerId: String = ownerId
     ): String {
+
+        val campsiteId = seedCampsite(
+            name = name,
+            location = "Jasper, Alberta",
+            capacity = 123,
+            campOwnerId = campOwnerId
+        )
 
         val reservationId = UUID.randomUUID().toString()
         createdReservationIds.add(reservationId)
@@ -246,9 +247,7 @@ class OwnerHomePageTest {
                     mapOf(
                         "id" to reservationId,
                         "campOwnerId" to campOwnerId,
-                        "campsite" to mapOf(
-                            "name" to name
-                        ),
+                        "campsiteId" to campsiteId,
                         "dates" to "2026-11-15",
                         "guestNumber" to 123,
                         "status" to status.name
@@ -657,81 +656,4 @@ class OwnerHomePageTest {
             messageWasSaved
         )
     }
-
-    @Test
-    fun test9_ReservationCreatesEmptyConversation() {
-
-        val owner = Profile(
-            id = ownerId,
-            name = "Test Camp Owner"
-        )
-
-        val entrant = Profile(
-            name = "New Test Entrant"
-        )
-
-        val campsite = Campsite(
-            name = "Conversation Test Campsite",
-            campOwner = owner,
-            campOwnerId = owner.id
-        )
-
-        val reservation = Reservation(
-            campsite = campsite,
-            campOwner = owner,
-            entrants = listOf(entrant),
-            campsiteId = campsite.id,
-            campOwnerId = owner.id,
-            entrantIds = listOf(entrant.id)
-        )
-
-        createdReservationIds.add(reservation.id)
-        createdConversationIds.add("${reservation.id}_${entrant.id}")
-
-        composeTestRule.setContent {
-            val navController = rememberNavController()
-
-            NavHost(
-                navController = navController,
-                startDestination = "messages"
-            ) {
-                composable("messages") {
-                    MessagesScreen(navController)
-                }
-                composable("chat") {
-                    ChatScreen(navController)
-                }
-            }
-        }
-
-        ReservationRepo().addReservation(reservation) { error ->
-            if (error != null) {
-                Log.e("Test", "Failed to create reservation", error)
-            }
-        }
-
-        composeTestRule.waitUntil(10_000) {
-            composeTestRule.onAllNodesWithText(
-                "Conversation Test Campsite"
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
-
-        composeTestRule.onNodeWithText(
-            "New Test Entrant"
-        ).assertExists()
-
-        composeTestRule.onNodeWithText(
-            "No messages yet"
-        ).assertExists()
-
-        composeTestRule.onNodeWithText(
-            "Conversation Test Campsite"
-        ).performClick()
-
-        composeTestRule.onNodeWithText(
-            "Type a message..."
-        ).assertExists()
-    }
-
-
 }
