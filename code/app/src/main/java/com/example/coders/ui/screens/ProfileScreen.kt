@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -42,6 +44,7 @@ import com.example.coders.Profile
 import com.example.coders.UserSession
 import com.example.coders.ViewMode
 import com.example.coders.UserRole
+import com.example.coders.PhoneNumberValidation
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -424,7 +427,12 @@ fun ProfileScreen(navController: NavController) {
         val value = editValue.trim()
         val valid = if (field == "Email") {
             Patterns.EMAIL_ADDRESS.matcher(value).matches()
+        } else if (field == "Phone Number") {
+            PhoneNumberValidation.isValid(value)
         } else value.isNotEmpty()
+        val phoneError = if (field == "Phone Number" && editValue.isNotBlank()) {
+            PhoneNumberValidation.errorFor(editValue)
+        } else null
 
         AlertDialog(
             onDismissRequest = { if (!busy) editField = null },
@@ -435,7 +443,14 @@ fun ProfileScreen(navController: NavController) {
                     onValueChange = { editValue = it },
                     label = { Text(field) },
                     singleLine = true,
-                    enabled = !busy
+                    enabled = !busy,
+                    isError = phoneError != null,
+                    supportingText = phoneError?.let { message -> { Text(message) } },
+                    keyboardOptions = if (field == "Phone Number") {
+                        KeyboardOptions(keyboardType = KeyboardType.Phone)
+                    } else {
+                        KeyboardOptions.Default
+                    }
                 )
             },
             confirmButton = {
