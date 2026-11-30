@@ -40,6 +40,7 @@ import com.example.coders.CampOwnerLotteryStatus
 fun InvitedLotteryCard(
     ownerName: String,
     campsiteNames: String,
+    joined: Boolean = false,
     onClick: () -> Unit
 ) {
 
@@ -64,7 +65,7 @@ fun InvitedLotteryCard(
             ) {
 
                 Text(
-                    text = "Lottery Invite from $ownerName",
+                    text = if (joined) "Joined Lottery from $ownerName" else "Lottery Invite from $ownerName",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )

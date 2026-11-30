@@ -80,9 +80,9 @@ fun OwnerLotteriesScreen(navController: NavController) {
     // Controls whether the loading indicator is displayed.
     var isLoading by remember { mutableStateOf(true) }
 
-    // Stores lotteries that the current owner has been invited to
-    // and is eligible to join.
-    var invitedLotteries by remember {
+    // Stores all lotteries so invitations and lotteries this owner joined
+    // can both be shown on this screen.
+    var sharedLotteries by remember {
         mutableStateOf<List<Lottery>>(emptyList())
     }
 
@@ -209,23 +209,17 @@ fun OwnerLotteriesScreen(navController: NavController) {
      */
     DisposableEffect(ownerId) {
 
-        invitedLotteries = emptyList()
+        sharedLotteries = emptyList()
 
         val listener = if (ownerId.isNotEmpty()) {
 
             lotteryRepo.listenForAllLotteries(
                 onUpdate = { allLotteries ->
 
-                    invitedLotteries = allLotteries.filter {
-                        it.allowOtherOwners &&
-                                ownerId in it.invitedOwnerIds &&
-                                it.campOwnerId != ownerId &&
-                                ownerId !in it.participatingOwnerIds &&
-                                !it.drawCompleted
-                    }
+                    sharedLotteries = allLotteries
                 },
                 onError = {
-                    invitedLotteries = emptyList()
+                    sharedLotteries = emptyList()
                 }
             )
 
@@ -236,6 +230,17 @@ fun OwnerLotteriesScreen(navController: NavController) {
         onDispose {
             listener?.remove()
         }
+    }
+
+    val invitedLotteries = sharedLotteries.filter {
+        it.allowOtherOwners &&
+                ownerId in it.invitedOwnerIds &&
+                it.campOwnerId != ownerId &&
+                ownerId !in it.participatingOwnerIds &&
+                !it.drawCompleted
+    }
+    val joinedLotteries = sharedLotteries.filter {
+        it.campOwnerId != ownerId && ownerId in it.participatingOwnerIds
     }
 
     /**
@@ -308,7 +313,7 @@ fun OwnerLotteriesScreen(navController: NavController) {
 
                 // Displays an informational message when the
                 // current lottery list contains no lotteries.
-                lotteries.isEmpty() -> {
+                lotteries.isEmpty() && invitedLotteries.isEmpty() && joinedLotteries.isEmpty() -> {
                     Text(
                         text = "You have no lotteries yet.",
                         fontSize = 18.sp,
@@ -398,6 +403,71 @@ fun OwnerLotteriesScreen(navController: NavController) {
                                     )
                                 }
                             }
+                        }
+
+                        /**
+                         * Displays lotteries that the current owner
+                         * has been invited to by another campsite owner.
+                         */
+                        items(invitedLotteries) { lottery ->
+
+                            // Gets the campsite names for the invited lottery.
+                            val campsiteNames = campsites.filter {
+                                it.id in lottery.campsiteIds
+                            }.joinToString(", ") {
+                                it.name
+                            }
+
+                            // Stores the name of the owner who created the lottery.
+                            var creatorName by remember(lottery.campOwnerId) {
+                                mutableStateOf("Unknown Owner")
+                            }
+
+                            // Retrieves the creator's name from Firebase.
+                            LaunchedEffect(lottery.campOwnerId) {
+                                profileRepo.getProfileById(
+                                    lottery.campOwnerId
+                                ) { profile, _ ->
+                                    creatorName = profile?.name ?: "Unknown Owner"
+                                }
+                            }
+
+                            // Displays the invitation card.
+                            InvitedLotteryCard(
+                                ownerName = creatorName,
+                                campsiteNames = campsiteNames,
+                                joined = false,
+                                onClick = {
+                                    navController.navigate(
+                                        "ownerInvitedLottery/${lottery.id}"
+                                    )
+                                }
+                            )
+                        }
+
+                        items(joinedLotteries) { lottery ->
+                            val campsiteNames = campsites.filter {
+                                it.id in lottery.campsiteIds
+                            }.joinToString(", ") { it.name }
+
+                            var creatorName by remember(lottery.campOwnerId) {
+                                mutableStateOf("Unknown Owner")
+                            }
+
+                            LaunchedEffect(lottery.campOwnerId) {
+                                profileRepo.getProfileById(lottery.campOwnerId) { profile, _ ->
+                                    creatorName = profile?.name ?: "Unknown Owner"
+                                }
+                            }
+
+                            InvitedLotteryCard(
+                                ownerName = creatorName,
+                                campsiteNames = campsiteNames,
+                                joined = true,
+                                onClick = {
+                                    navController.navigate("ownerInvitedLottery/${lottery.id}")
+                                }
+                            )
                         }
                     }
                 }

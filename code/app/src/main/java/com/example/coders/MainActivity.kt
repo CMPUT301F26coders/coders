@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
 import com.example.coders.ui.screens.ReviewCampsiteScreen
 import com.example.coders.ui.screens.CampsiteMemoriesMapScreen
 import com.example.coders.ui.screens.OwnerJoinLotteryScreen
+import com.example.coders.ui.screens.OwnerInvitedLotteryScreen
 
 // Lottery screen imports.
 import com.example.coders.ui.screens.MultiOwnerLotteryScreen
@@ -199,6 +200,29 @@ class MainActivity : ComponentActivity() {
 
                     composable("joinMultiOwnerLottery") {
                         OwnerJoinLotteryScreen(navController)
+                    }
+
+                    composable("joinMultiOwnerLottery") {
+                        OwnerJoinLotteryScreen(navController)
+                    }
+
+                    composable(
+                        route = "ownerInvitedLottery/{lotteryId}",
+                        arguments = listOf(
+                            navArgument("lotteryId") {
+                                type = NavType.StringType
+                            }
+                        )
+                    ) { backStackEntry ->
+
+                        val lotteryId = backStackEntry.arguments
+                            ?.getString("lotteryId")
+                            .orEmpty()
+
+                        OwnerInvitedLotteryScreen(
+                            navController = navController,
+                            lotteryId = lotteryId
+                        )
                     }
 
                     /**
