@@ -26,6 +26,15 @@ import com.example.coders.SignedInProfile
 import androidx.compose.runtime.DisposableEffect
 import android.util.Log
 
+/**
+ * Displays an individual campsite rating.
+ *
+ * Shows the name of the entrant who submitted the rating
+ * and their rating score out of five.
+ *
+ * @param rating The reservation rating to display.
+ * @param name The name of the entrant who submitted the rating.
+ */
 @Composable
 fun RatingRow(rating: ReservationRating, name: String) {
     Column(
@@ -43,6 +52,22 @@ fun RatingRow(rating: ReservationRating, name: String) {
     }
 }
 
+/**
+ * Displays all ratings submitted for a selected campsite.
+ *
+ * Retrieves the campsite name, ratings, and entrant names
+ * from Firebase using the appropriate repositories.
+ *
+ * Displays loading, error, and empty states when necessary.
+ * Administrators can delete ratings after providing a reason.
+ * Successful deletions are recorded in the deletion repository.
+ *
+ * Closes the profile and campsite repositories when the
+ * screen is no longer displayed.
+ *
+ * @param navController Used to navigate back to the previous screen.
+ * @param campsiteId The ID of the campsite whose ratings are displayed.
+ */
 @Composable
 fun CampsiteRatingsScreen(
     navController: NavController,
