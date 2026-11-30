@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,6 +22,7 @@ import com.example.coders.Profile
 import com.example.coders.ProfileRepo
 import com.example.coders.UserSession
 import com.example.coders.UserRole
+import com.example.coders.PhoneNumberValidation
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,6 +37,7 @@ fun SignUpScreen(navController: NavController) {
     var lastName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var phoneError by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
     val profileRepo = remember { ProfileRepo() }
@@ -102,11 +106,17 @@ fun SignUpScreen(navController: NavController) {
         // Phone Number
         OutlinedTextField(
             value = phone,
-            onValueChange = { phone = it },
+            onValueChange = {
+                phone = it
+                phoneError = null
+            },
             placeholder = { Text("Phone number:") },
             modifier = Modifier.testTag("phoneInput"),
             shape = RoundedCornerShape(30.dp),
-            singleLine = true
+            singleLine = true,
+            isError = phoneError != null,
+            supportingText = phoneError?.let { error -> { Text(error) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
         )
 
         Spacer(modifier = Modifier.height(35.dp))
@@ -150,12 +160,13 @@ fun SignUpScreen(navController: NavController) {
         Button(
             enabled = !isSaving,
             onClick = {
-                if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phone.isBlank()) {
+                phoneError = PhoneNumberValidation.errorFor(phone)
+                if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phoneError != null) {
                     errorMessage = buildList {
                         if (firstName.isBlank()) add("First name is empty")
                         if (lastName.isBlank()) add("Last name is empty")
                         if (email.isBlank()) add("Email is empty")
-                        if (phone.isBlank()) add("Phone is empty")
+                        phoneError?.let(::add)
                     }.joinToString("\n")
                 } else {
                     val fullName = "${firstName.trim()} ${lastName.trim()}"
